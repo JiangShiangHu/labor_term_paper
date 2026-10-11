@@ -1,0 +1,12 @@
+# 只把 R 程式（與這份 .gitignore）放進 git，其餘一律忽略：
+# - data/：PSFD 原始資料與問卷 PDF，向 SRDA 申請、有使用授權，不可公開
+# - output/：程式產生的表格，每個人自己跑就會產生
+# - 其他 PDF、Rmd、tex、xlsx 等
+*
+!*/
+!*.R
+!.gitignore
+
+# 資料夾內的 R 檔也不放（data/、output/ 不應有程式）
+data/**
+output/**
