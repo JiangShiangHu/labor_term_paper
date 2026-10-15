@@ -29,6 +29,7 @@
 #   9. 挑戰三：不同的工作彈性指標量的是不同東西
 #  10. Table 1：在家工作者 vs. 非在家工作者的敘述統計
 #  11. Table 2：相關矩陣
+#  12. Propensity score matching：在家工作 → 幸福感、家庭衝突（表格 + 圖）
 # =============================================================================
 
 
@@ -661,4 +662,406 @@ cor_star(d, c_vars, c(x_vars, y_vars), c_lab, c(x_lab, y_lab))$table |> mat_to_d
 
 write_section("07_table2")
 
-cat("\n完成。", if (SAVE_OUTPUT) paste0("表格已存到：", OUT_DIR) else "（未存檔，SAVE_OUTPUT = FALSE）", "\n")
+
+# ---- 12. Propensity score matching：在家工作 → 幸福感、家庭衝突 ----------------
+# 為什麼要做：Table 1a 顯示在家工作者與非在家工作者本來就差很多（年齡、婚姻、子女、
+#   地區……），直接比較 Y 的差異混了這些背景差異。PSM 幫每個在家工作者找一個
+#   「背景條件很像、但沒有在家工作」的人當對照，再比較兩組的 Y。
+#
+# 步驟：
+#   1. 用全部的人（兩組合在一起）跑 logit：P(wfh = 1 | X)，
+#      每個人得到一個預測機率 = propensity score（「有這些特徵的人在家工作的機率」）。
+#   2. 配對：每個在家工作者，找分數最接近的一個非在家工作者（1:1 nearest neighbor，
+#      不重複使用對照組）。距離用 logit(分數)，caliper = 0.2 個標準差（Austin 2011 的建議）；
+#      找不到夠近的人就不配，該在家工作者被剔除。分數高的人先配（最難配的先挑）。
+#      相當於 MatchIt::matchit(method = "nearest", distance = "glm", link = "linear.logit",
+#      caliper = 0.2, m.order = "largest")，這裡自己寫，避免多裝套件。
+#   3. 檢查平衡：配對前後各共變數的標準化平均差（SMD），|SMD| < 0.1 視為平衡；
+#      並畫兩組分數的分布圖，看配對後有沒有疊在一起。
+#   4. 在配對後的樣本比較 Y：差異 = ATT（在家工作者若沒有在家工作，Y 會差多少）。
+#      1:1 配對 → 用成對 t 檢定（每對相減再檢定）。標準誤沒有考慮分數本身是估計出來的，
+#      所以只是近似。
+#
+# 配對用哪些變數（X）：只放「不會被在家工作影響」的背景變數
+#   女性、年齡、年齡平方、教育、已婚、子女數、有 6 歲以下子女、與父母同住、地區。
+#   不放：收入、自評健康、每週工時（可能是在家工作的結果，放進去會變成 bad control）；
+#         就業類型、行業（工作本身的特徵，之後分組時再決定怎麼處理）。
+#   平衡表仍列出這些沒配對的變數「僅供參考」：可以看出配對後它們還是不平衡，
+#   尤其就業類型 → 目前的 ATT 仍混有「自營 vs. 受僱」的差異（挑戰二）。
+#
+# 兩個分析：
+#   12A 樣本一（全部工作者）：Y = 幸福感四題（家庭衝突在樣本一大多缺失）
+#   12B 樣本二（有衝突資料的工作者）：Y = 家庭衝突 + 幸福感；在樣本二內重新估分數、重新配對
+#
+# 圖存到 OUT_DIR（PNG，slides 直接引用），圖上文字用英文以免中文字型問題。
+
+ps_formula <- wfh ~ female + age + I(age^2) + edu + married + nchild + kid_u6 + live_parent + region
+ps_need    <- c("wfh", "female", "age", "edu", "married", "nchild", "kid_u6", "live_parent", "region")
+
+# 平衡表的變數：配對用的 + 僅供參考的。英文標籤給圖用。
+bal_spec <- function(df) {
+  df <- df |> add_dummies("edu", "教育") |> add_dummies("region", "地區") |>
+    add_dummies("emp3", "就業類型") |> add_dummies("industry", "行業")
+  edu_v <- grep("^教育：", names(df), value = TRUE)
+  reg_v <- grep("^地區：", names(df), value = TRUE)
+  emp_v <- grep("^就業類型：", names(df), value = TRUE)
+  ind_v <- grep("^行業：", names(df), value = TRUE)
+  en <- c(教育 = "Edu", 地區 = "Region", 就業類型 = "Emp", 行業 = "Ind",
+          國中以下 = "junior high or below", 高中職 = "senior high/voc.", 專科大學 = "college/univ.",
+          研究所 = "graduate", 北部 = "North", 中部 = "Central", 南部 = "South", 東部 = "East",
+          離島 = "Islands", 受僱者 = "employee", 自營老闆合夥 = "self-employed",
+          家屬工作者 = "family worker", 農林漁牧 = "agriculture",
+          製造營造礦業水電 = "manufacturing", 批發零售運輸餐飲 = "trade/food",
+          資通金融專業 = "ICT/finance", 公行教育醫療 = "public/edu/health", 其他服務 = "other services")
+  to_en <- function(v) vapply(strsplit(v, "："), function(p) paste0(en[[p[1]]], ": ", en[[p[2]]]), "")
+  list(df = df,
+       spec = data.frame(
+         var   = c("female", "age", "married", "nchild", "kid_u6", "live_parent", edu_v, reg_v,
+                   emp_v, ind_v, "ln_inc", "health", "hours"),
+         label = c("女性", "年齡", "已婚", "子女數", "有6歲以下子女", "與父母同住", edu_v, reg_v,
+                   emp_v, ind_v, "ln(月收入+1)", "自評健康", "每週工時"),
+         en    = c("Female", "Age", "Married", "No. of children", "Child under 6", "Lives with parents",
+                   to_en(edu_v), to_en(reg_v), to_en(emp_v), to_en(ind_v),
+                   "Log monthly income", "Self-rated health", "Weekly hours"),
+         matched = c(rep(TRUE, 6 + length(edu_v) + length(reg_v)),
+                     rep(FALSE, length(emp_v) + length(ind_v) + 3)),
+         stringsAsFactors = FALSE))
+}
+
+# 步驟 1–2：估分數並配對。回傳加上 ps、lps、pair 欄位的資料（pair = 配對編號，沒配到為 NA）
+psm_match <- function(df, caliper = 0.2) {
+  df <- df[complete.cases(df[, ps_need]), ]
+  fit <- glm(ps_formula, data = df, family = binomial)
+  df$ps  <- fitted(fit)
+  df$lps <- predict(fit, type = "link")          # logit(分數)，配對距離用這個
+  cal <- caliper * sd(df$lps)
+  tr <- which(df$wfh == 1); co <- which(df$wfh == 0)
+  tr <- tr[order(-df$lps[tr])]                   # 分數高的先配
+  used <- rep(FALSE, length(co))
+  df$pair <- NA_integer_
+  k <- 0L
+  for (i in tr) {
+    dist <- abs(df$lps[co] - df$lps[i]); dist[used] <- Inf
+    j <- which.min(dist)
+    if (dist[j] <= cal) {
+      k <- k + 1L; used[j] <- TRUE
+      df$pair[c(i, co[j])] <- k
+    }
+  }
+  list(df = df, fit = fit, caliper = cal)
+}
+
+# 步驟 3：平衡表。SMD 的分母固定用「配對前」兩組變異數的平均開根號，
+# 所以配對前後 SMD 的變化只反映平均差的變化。
+psm_balance <- function(m) {
+  b <- bal_spec(m$df); df <- b$df; spec <- b$spec
+  mt <- df[!is.na(df$pair), ]
+  rows <- lapply(seq_len(nrow(spec)), function(i) {
+    v <- spec$var[i]
+    x0 <- df[[v]]; g0 <- df$wfh; ok0 <- !is.na(x0)
+    x1 <- mt[[v]]; g1 <- mt$wfh; ok1 <- !is.na(x1)
+    sd_pool <- sqrt((var(x0[ok0 & g0 == 1]) + var(x0[ok0 & g0 == 0])) / 2)
+    m_b1 <- mean(x0[ok0 & g0 == 1]); m_b0 <- mean(x0[ok0 & g0 == 0])
+    m_a1 <- mean(x1[ok1 & g1 == 1]); m_a0 <- mean(x1[ok1 & g1 == 0])
+    smd <- function(a, b) if (is.na(sd_pool) || sd_pool == 0) NA else (a - b) / sd_pool
+    bin <- all(x0[ok0] %in% c(0, 1))
+    f <- function(m) if (bin) pct(m) else sprintf("%.2f", m)
+    data.frame(變數 = spec$label[i], en = spec$en[i], 有配對 = spec$matched[i],
+               配對前_在家 = f(m_b1), 配對前_非在家 = f(m_b0), smd_before = smd(m_b1, m_b0),
+               配對後_在家 = f(m_a1), 配對後_非在家 = f(m_a0), smd_after = smd(m_a1, m_a0),
+               stringsAsFactors = FALSE)
+  })
+  do.call(rbind, rows)
+}
+
+# 步驟 4：ATT。每個 Y 只用「兩人都有作答」的配對；配對前差異用同一個估計樣本（共變數齊全者）
+# psm_pairs()：一列一對，g1 = 在家工作者的 Y、g0 = 配到的通勤者的 Y（ATT 表與箱型圖共用）
+psm_pairs <- function(m, y) {
+  m$df[!is.na(m$df$pair), ] |> select(pair, wfh, y = all_of(y)) |>
+    pivot_wider(names_from = wfh, values_from = y, names_prefix = "g") |>
+    filter(!is.na(g1), !is.na(g0))
+}
+
+psm_att <- function(m, ys, labels) {
+  df <- m$df
+  rows <- lapply(seq_along(ys), function(i) {
+    y <- ys[i]
+    raw_ok <- !is.na(df[[y]])
+    raw_d <- mean(df[[y]][raw_ok & df$wfh == 1]) - mean(df[[y]][raw_ok & df$wfh == 0])
+    raw_p <- tryCatch(t.test(df[[y]][raw_ok & df$wfh == 1], df[[y]][raw_ok & df$wfh == 0])$p.value,
+                      error = function(e) NA)
+    w <- psm_pairs(m, y)
+    tt <- t.test(w$g1, w$g0, paired = TRUE)
+    data.frame(結果變數 = labels[i],
+               配對前差異 = paste0(sprintf("%+.2f", raw_d), stars(raw_p)),
+               配對前N = paste0(sum(raw_ok & df$wfh == 1), " / ", sum(raw_ok & df$wfh == 0)),
+               ATT = paste0(sprintf("%+.2f", unname(tt$estimate)), stars(tt$p.value)),
+               SE = sprintf("%.3f", unname(tt$stderr)),
+               p值 = sprintf("%.3f", tt$p.value),
+               配對數 = nrow(w),
+               在家平均 = sprintf("%.2f", mean(w$g1)), 對照平均 = sprintf("%.2f", mean(w$g0)),
+               stringsAsFactors = FALSE)
+  })
+  do.call(rbind, rows)
+}
+
+# 配對摘要：多少人進入 logit、配到幾對、caliper 剔除幾個在家工作者、分數範圍（common support）
+psm_summary <- function(m, sample_name) {
+  df <- m$df
+  rng <- function(x) sprintf("%.3f – %.3f", min(x), max(x))
+  data.frame(
+    樣本 = sample_name,
+    共變數齊全人數 = nrow(df),
+    在家工作 = sum(df$wfh == 1), 非在家工作 = sum(df$wfh == 0),
+    配對數 = max(c(0L, df$pair), na.rm = TRUE),
+    caliper剔除的在家工作者 = sum(df$wfh == 1 & is.na(df$pair)),
+    caliper_logit = sprintf("%.3f", m$caliper),
+    分數範圍_在家 = rng(df$ps[df$wfh == 1]), 分數範圍_非在家 = rng(df$ps[df$wfh == 0]),
+    check.names = FALSE)
+}
+
+# 存圖（PNG）
+save_plot <- function(name, width, height, draw) {
+  if (!SAVE_OUTPUT) return(invisible())
+  png(file.path(OUT_DIR, paste0(name, ".png")), width = width, height = height, units = "in", res = 200)
+  draw(); dev.off()
+  invisible()
+}
+
+col_t <- "#C0392B"; col_c <- "#2E86C1"
+cov_note <- "Propensity score = predicted P(WFH = 1) from a logit on: female, age, age^2, education, married, no. of children, child under 6, lives with parents, region."
+
+# 圖 1：分數分布，左 = 配對前（全部人）、右 = 配對後（只剩配對到的人）
+plot_ps <- function(m, tag, sample_name) function() {
+  df <- m$df; mt <- df[!is.na(df$pair), ]
+  op <- par(mfrow = c(1, 2), mar = c(4.6, 4.6, 3.2, 1), oma = c(2.2, 0, 3.2, 0)); on.exit(par(op))
+  xmax <- ceiling(max(df$ps) * 10) / 10            # x 軸只畫到分數最大值附近
+  panel <- function(dd, main, ctrl_lab) {
+    d1 <- density(dd$ps[dd$wfh == 1], from = 0, to = xmax)
+    d0 <- density(dd$ps[dd$wfh == 0], from = 0, to = xmax)
+    plot(d0, col = col_c, lwd = 2, main = main, xlim = c(0, xmax), ylim = c(0, max(d0$y, d1$y)),
+         xlab = "Propensity score = predicted P(WFH)",
+         ylab = "Density (area under each curve = 1)")
+    lines(d1, col = col_t, lwd = 2)
+    legend("topright", bty = "n", lwd = 2, col = c(col_t, col_c),
+           legend = c(sprintf("WFH, treatment (n = %d)", sum(dd$wfh == 1)),
+                      sprintf("%s (n = %d)", ctrl_lab, sum(dd$wfh == 0))))
+  }
+  panel(df, "(a) Before matching: full sample", "Commuters, control")
+  panel(mt, "(b) After matching: matched pairs only", "Matched commuters")
+  mtext(sprintf("Figure %s-1. Propensity score distribution, WFH vs. commuters", tag),
+        outer = TRUE, font = 2, cex = 1.15, line = 1.6)
+  mtext(sample_name, outer = TRUE, cex = 0.95, line = 0.3)
+  mtext(cov_note, side = 1, outer = TRUE, cex = 0.7, line = 0.8, col = "grey30")
+}
+
+# 圖 2：love plot，各共變數配對前（空心）與配對後（實心）的 |SMD|；灰色 = 沒放進配對
+plot_love <- function(bal, tag, sample_name) function() {
+  bal <- bal[nrow(bal):1, ]
+  n <- nrow(bal); n_un <- sum(!bal$有配對)
+  op <- par(mar = c(5.6, 13, 4.6, 1)); on.exit(par(op))
+  xmax <- max(c(abs(bal$smd_before), abs(bal$smd_after), 0.3), na.rm = TRUE)
+  plot(NA, xlim = c(0, xmax), ylim = c(0.5, n + 0.9), yaxt = "n", ylab = "",
+       xlab = "|Standardized mean difference|\n= |mean(WFH) - mean(commuters)| / pooled SD before matching")
+  title(sprintf("Figure %s-2. Covariate balance before vs. after matching", tag), line = 2.6, cex.main = 1.05)
+  mtext(sample_name, side = 3, line = 1.2, cex = 0.85)
+  abline(h = 1:n, col = "grey92")
+  abline(h = n_un + 0.5, col = "grey40")             # 分隔：上 = 有配對的變數，下 = 僅供參考
+  abline(v = 0.1, lty = 2, col = "grey40")
+  text(0.1, n + 0.5, "0.1 = balance threshold", pos = 4, cex = 0.7, col = "grey30")
+  axis(2, at = 1:n, labels = FALSE)
+  mtext(bal$en, side = 2, at = 1:n, las = 1, line = 0.8, cex = 0.75,
+        col = ifelse(bal$有配對, "black", "grey50"))
+  text(xmax, n + 0.1, "Matched on", adj = c(1, 0.5), cex = 0.75, font = 2)
+  text(0.15, n_un + 0.1, "Not matched on (shown for reference)", adj = c(0, 0.5), cex = 0.75,
+       font = 2, col = "grey40")
+  points(abs(bal$smd_before), 1:n, pch = 1, col = "grey30")
+  points(abs(bal$smd_after),  1:n, pch = 19, col = ifelse(bal$有配對, col_t, "grey55"))
+  legend("bottomright", bty = "o", bg = "white", cex = 0.75,
+         pch = c(1, 19, 19), col = c("grey30", col_t, "grey55"),
+         legend = c("Before matching", "After matching (matched on)", "After matching (not matched on)"))
+}
+
+# Y 的英文名稱、量表說明、最大值（圖 3、圖 4 共用）
+y_en <- c(
+  happy = "Happiness", life = "Quality of life (past year)",
+  jobsat = "Job satisfaction", famsat = "Family-life satisfaction",
+  wfc = "Work->family conflict (index)", fwc = "Family->work conflict (index)",
+  wfc1 = "(i) Too tired after work", wfc2 = "(ii) Too much time at work",
+  fwc3 = "(iii) Tired at work from family care", fwc4 = "(iv) Hard to focus due to family")
+y_scale <- c(
+  happy = "1 = very unhappy ... 7 = very happy", life = "1 = very bad ... 7 = very good",
+  jobsat = "1 = very dissatisfied ... 4 = very satisfied",
+  famsat = "1 = very dissatisfied ... 4 = very satisfied",
+  wfc = "1 = never ... 5 = always (mean of items i, ii)", fwc = "1 = never ... 5 = always (mean of items iii, iv)",
+  wfc1 = "1 = never ... 5 = always", wfc2 = "1 = never ... 5 = always",
+  fwc3 = "1 = never ... 5 = always", fwc4 = "1 = never ... 5 = always")
+y_range <- c(happy = 7, life = 7, jobsat = 4, famsat = 4, wfc = 5, fwc = 5, wfc1 = 5, wfc2 = 5, fwc3 = 5, fwc4 = 5)
+y_conflict <- c("wfc", "fwc", "wfc1", "wfc2", "fwc3", "fwc4")
+
+# 每個 Y 的配對前差異與 ATT（含 95% 信賴區間），並換成標準差單位（÷ 配對前通勤組的 SD），
+# 讓不同量表（1–4、1–5、1–7）可以放在同一張圖比較
+att_sd <- function(m, y) {
+  df <- m$df; ok <- !is.na(df[[y]])
+  a <- df[[y]][ok & df$wfh == 1]; b <- df[[y]][ok & df$wfh == 0]
+  sdy <- sd(b)
+  raw <- t.test(a, b)
+  w <- psm_pairs(m, y); tt <- t.test(w$g1, w$g0, paired = TRUE)
+  data.frame(y = y, raw = (mean(a) - mean(b)) / sdy,
+             att = unname(tt$estimate) / sdy, lo = tt$conf.int[1] / sdy, hi = tt$conf.int[2] / sdy,
+             att_raw = unname(tt$estimate), p = tt$p.value, n = nrow(w))
+}
+
+# 圖 3：ATT 總覽（coefficient plot）。空心 = 配對前差異；實心 + 橫線 = 配對後 ATT 與 95% CI
+plot_att <- function(m, ys, tag, sample_name) function() {
+  r <- do.call(rbind, lapply(ys, att_sd, m = m))
+  r <- r[nrow(r):1, ]; n <- nrow(r)
+  op <- par(mar = c(7.6, 15, 4.6, 9.5)); on.exit(par(op))
+  xl <- range(c(r$lo, r$hi, r$raw, 0)); xl <- xl + c(-1, 1) * 0.08 * diff(xl)
+  plot(NA, xlim = xl, ylim = c(0.5, n + 0.5), yaxt = "n", ylab = "",
+       xlab = "Difference, WFH - commuters (in SD units of the outcome)")
+  title(sprintf("Figure %s-3. Effect of WFH on outcomes: before vs. after matching", tag),
+        line = 2.6, cex.main = 1.05)
+  mtext(sample_name, side = 3, line = 1.2, cex = 0.85)
+  abline(h = 1:n, col = "grey92"); abline(v = 0, col = "grey40")
+  sig <- r$p < .05
+  segments(r$lo, 1:n, r$hi, 1:n, lwd = 2.2, col = ifelse(sig, col_t, "grey55"))
+  points(r$raw, 1:n, pch = 1, cex = 1.1, col = "grey20")
+  points(r$att, 1:n, pch = 19, cex = 1.2, col = ifelse(sig, col_t, "grey55"))
+  axis(2, at = 1:n, labels = FALSE)
+  mtext(y_en[r$y], side = 2, at = 1:n, las = 1, line = 0.8, cex = 0.8)
+  mtext(sprintf("%+.2f%s  (%d pairs)", r$att_raw, stars(r$p), r$n), side = 4, at = 1:n, las = 1,
+        line = 0.5, cex = 0.72)
+  mtext("ATT in original units", side = 4, at = n + 0.75, las = 1, line = 0.5, cex = 0.72, font = 2)
+  # 衝突與幸福感之間畫分隔線（兩類都有時）
+  k <- sum(!(r$y %in% y_conflict))
+  if (k > 0 && k < n) abline(h = k + 0.5, col = "grey40")
+  # 圖例放在 x 軸標題下方（圖外），不會蓋到點
+  y_leg <- grconvertY(grconvertY(par("usr")[3], "user", "inches") - 0.78, "inches", "user")
+  legend(mean(par("usr")[1:2]), y_leg, xjust = 0.5, yjust = 1, horiz = TRUE, xpd = NA, bty = "n", cex = 0.72,
+         pch = c(1, 19, 19), lty = c(NA, 1, 1), lwd = c(NA, 2.2, 2.2), col = c("grey20", col_t, "grey55"),
+         legend = c("Before matching (raw diff.)    ", "ATT, 95% CI (p < .05)    ", "ATT, 95% CI (n.s.)"))
+  mtext(paste(if (any(r$y %in% y_conflict)) "Conflict items: negative = less conflict." else "",
+              "Well-being items: positive = better off.",
+              "SD = SD of the outcome among all commuters before matching."),
+        side = 1, line = 6.2, cex = 0.68, col = "grey30")
+}
+
+# 圖 4：配對後兩組的分布。長條 = 每個選項的比例；上方 = 兩組平均與 95% CI（與長條同一條 x 軸）
+plot_dist <- function(m, ys, tag, sample_name, sub = "") function() {
+  nc <- if (length(ys) <= 4) 2 else 3; nr <- ceiling(length(ys) / nc)
+  op <- par(mfrow = c(nr, nc), mar = c(4.4, 4.2, 4.2, 0.8), oma = c(3.2, 0, 5, 0)); on.exit(par(op))
+  for (y in ys) {
+    w <- psm_pairs(m, y); top <- y_range[[y]]
+    lv <- if (y %in% c("wfc", "fwc")) seq(1, top, 0.5) else 1:top    # 指數是兩題平均，會有 .5
+    p1 <- 100 * as.numeric(table(factor(w$g1, levels = lv))) / nrow(w)
+    p0 <- 100 * as.numeric(table(factor(w$g0, levels = lv))) / nrow(w)
+    ymax <- max(p1, p0)
+    mids <- barplot(rbind(p1, p0), beside = TRUE, col = c(col_t, col_c), border = NA,
+                    names.arg = lv, ylim = c(0, ymax * 1.45), las = 1, cex.names = 0.85,
+                    xlab = y_scale[[y]], ylab = "% of matched group", cex.lab = 0.85)
+    ctr <- colMeans(mids)                                            # 每個選項的 x 位置
+    to_x <- function(v) approx(lv, ctr, xout = v, rule = 2)$y        # 量表數值 → 圖上 x 座標
+    for (g in 1:2) {
+      v <- if (g == 1) w$g1 else w$g0
+      mu <- mean(v); se <- sd(v) / sqrt(length(v))
+      yy <- ymax * c(1.33, 1.17)[g]
+      segments(to_x(mu - 1.96 * se), yy, to_x(mu + 1.96 * se), yy, lwd = 2, col = c(col_t, col_c)[g])
+      points(to_x(mu), yy, pch = 18, cex = 1.6, col = c(col_t, col_c)[g])
+      text(to_x(mu + 1.96 * se), yy, sprintf("mean %.2f", mu), pos = 4, cex = 0.7, col = c(col_t, col_c)[g])
+    }
+    tt <- t.test(w$g1, w$g0, paired = TRUE)
+    title(y_en[[y]], line = 2.0, cex.main = 1)
+    mtext(sprintf("ATT = %+.2f%s (SE %.3f), %d pairs", tt$estimate, stars(tt$p.value), tt$stderr, nrow(w)),
+          side = 3, line = 0.6, cex = 0.72)
+  }
+  mtext(sprintf("Figure %s-4%s. Distribution of outcomes after matching: WFH vs. matched commuters", tag, sub),
+        outer = TRUE, font = 2, cex = 1.05, line = 3.4)
+  mtext(sample_name, outer = TRUE, cex = 0.9, line = 2.2)
+  # 圖例與註解畫在整張圖的最外層；位置用英吋換算，圖的高度不同也不會跑位
+  h <- par("din")[2]
+  par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+  plot(0, 0, type = "n", bty = "n", xaxt = "n", yaxt = "n")
+  legend("top", inset = 0.62 / h, horiz = TRUE, bty = "n", cex = 0.85, fill = c(col_t, col_c), border = NA,
+         legend = c("WFH (treatment)", "Matched commuters (control)"))
+  legend("bottom", inset = 0.02, bty = "n", cex = 0.72, text.col = "grey30",
+         legend = c("Bars = share of each response. Diamond and line above the bars = group mean and 95% CI (same x-axis).",
+                    "ATT = mean paired difference (WFH - matched commuter), paired t-test: * p<.1, ** p<.05, *** p<.01."))
+}
+
+# 圖 5：配對後兩組 Y 的箱型圖，每個 Y 一格；只用「兩人都有作答」的配對（與 ATT 表同一批人）
+# 箱子 = 中位數與四分位距；菱形 = 平均；點 = 每個人（左右抖開，避免重疊）
+plot_box <- function(m, ys, tag, sample_name) function() {
+  nc <- min(length(ys), 5); nr <- ceiling(length(ys) / nc)
+  op <- par(mfrow = c(nr, nc), mar = c(3.2, 4.4, 4.2, 0.8), oma = c(3, 0, 3.4, 0)); on.exit(par(op))
+  set.seed(1)
+  for (y in ys) {
+    w <- psm_pairs(m, y)
+    tt <- t.test(w$g1, w$g0, paired = TRUE)
+    top <- y_range[[y]]
+    boxplot(list(w$g1, w$g0), names = c("WFH", "Matched\ncommuters"), col = adjustcolor(c(col_t, col_c), 0.25),
+            border = c(col_t, col_c), ylim = c(1, top + 0.6), yaxt = "n", outline = FALSE,
+            ylab = y_scale[[y]], cex.lab = 0.95, mgp = c(2.6, 1.6, 0))
+    axis(2, at = 1:top, las = 1)
+    for (g in 1:2) {
+      v <- if (g == 1) w$g1 else w$g0
+      points(jitter(rep(g, length(v)), amount = 0.18), jitter(v, amount = 0.12), pch = 16, cex = 0.35,
+             col = adjustcolor(c(col_t, col_c)[g], 0.35))
+      points(g, mean(v), pch = 23, bg = "white", col = "black", cex = 1.3)
+    }
+    title(y_en[[y]], line = 2.3, cex.main = 0.95)
+    mtext(sprintf("ATT = %+.2f%s (SE %.3f), %d pairs", tt$estimate, stars(tt$p.value), tt$stderr, nrow(w)),
+          side = 3, line = 0.9, cex = 0.7)
+    mtext(sprintf("means: %.2f vs %.2f", mean(w$g1), mean(w$g0)), side = 3, line = 0.1, cex = 0.65, col = "grey30")
+  }
+  mtext(sprintf("Figure %s-5. Outcomes after matching: WFH vs. matched commuters", tag),
+        outer = TRUE, font = 2, cex = 1.1, line = 1.8)
+  mtext(sample_name, outer = TRUE, cex = 0.9, line = 0.5)
+  mtext(paste("Box = median and interquartile range; diamond = mean; dots = individuals (jittered).",
+              "ATT = mean paired difference (WFH - matched commuter), paired t-test: * p<.1, ** p<.05, *** p<.01."),
+        side = 1, outer = TRUE, cex = 0.7, line = 1.4, col = "grey30")
+}
+
+y_wb   <- c("happy", "life", "jobsat", "famsat")
+y_wb_l <- c("快樂程度 (1–7)", "生活品質 (1–7)", "工作滿意度 (1–4)", "家庭生活滿意度 (1–4)")
+y_wf   <- c("wfc", "fwc", "wfc1", "wfc2", "fwc3", "fwc4")
+y_wf_l <- c("工作→家庭衝突指數 (1–5)", "家庭→工作衝突指數 (1–5)", " (1) 上班太累", " (2) 工作時間太多",
+            " (3) 照料家裡很累", " (4) 家事難專心")
+
+# groups：Y 分組（例如 conflict、wellbeing），每組各畫一張分布圖
+run_psm <- function(df, tag, sample_name, groups, ylabs) {
+  ys <- unlist(groups, use.names = FALSE)
+  m <- psm_match(df)
+  psm_summary(m, sample_name) |> save_table(paste0(tag, "：配對摘要"))
+  data.frame(變數 = names(coef(m$fit)), 係數 = sprintf("%.3f", coef(m$fit)),
+             SE = sprintf("%.3f", sqrt(diag(vcov(m$fit)))),
+             p值 = sprintf("%.3f", summary(m$fit)$coefficients[, 4])) |>
+    save_table(paste0(tag, "：propensity score 的 logit 係數"))
+  bal <- psm_balance(m)
+  bal |> mutate(smd_before = sprintf("%.3f", smd_before), smd_after = sprintf("%.3f", smd_after),
+                有配對 = ifelse(有配對, "是", "否（僅供參考）")) |>
+    select(-en) |>
+    save_table(paste0(tag, "：配對前後的共變數平衡（|SMD| < 0.1 視為平衡）"))
+  psm_att(m, ys, ylabs) |> save_table(paste0(tag, "：在家工作的 ATT（配對前差異 vs. 配對後）"))
+  fname <- tolower(gsub("[^A-Za-z0-9]", "", tag))
+  save_plot(paste0("psm_", fname, "_ps_density"), 10, 4.8, plot_ps(m, tag, sample_name))
+  save_plot(paste0("psm_", fname, "_love"), 7.5, 7.5, plot_love(bal, tag, sample_name))
+  save_plot(paste0("psm_", fname, "_att"), 9, 2.2 + 0.42 * length(ys), plot_att(m, ys, tag, sample_name))
+  nc <- min(length(ys), 5); nr <- ceiling(length(ys) / nc)
+  save_plot(paste0("psm_", fname, "_boxplot"), 3 * nc, 3.6 * nr + 1.2, plot_box(m, ys, tag, sample_name))
+  subs <- if (length(groups) > 1) letters[seq_along(groups)] else ""
+  for (i in seq_along(groups)) {
+    g <- groups[[i]]; nc <- if (length(g) <= 4) 2 else 3
+    save_plot(paste0("psm_", fname, "_dist_", names(groups)[i]), 3.6 * nc, 3.4 * ceiling(length(g) / nc) + 1.4,
+              plot_dist(m, g, tag, sample_name, subs[i]))
+  }
+  invisible(list(m = m, bal = bal))
+}
+
+psm_a <- run_psm(s1, "12A", "Sample 1: all workers", list(wellbeing = y_wb), y_wb_l)
+psm_b <- run_psm(s2, "12B", "Sample 2: workers with work-family conflict data",
+                 list(conflict = y_wf, wellbeing = y_wb), c(y_wf_l, y_wb_l))
+
+write_section("08_psm")
+
+cat("\n完成。", if (SAVE_OUTPUT) paste0("表格與圖已存到：", OUT_DIR) else "（未存檔，SAVE_OUTPUT = FALSE）", "\n")

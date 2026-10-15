@@ -334,8 +334,10 @@ TSWLatexianTemp*
 # PSFD 原始資料與問卷 PDF：向 SRDA 申請、有使用授權，不可公開
 data/
 *.dta
-# 程式產生的表格：每個人執行 R 程式就會產生
-output/
+# 程式產生的表格：每個人執行 R 程式就會產生（CSV 不進 git）
+# 圖（PNG）要進 git，slides 才能直接編譯、Overleaf 也拿得到
+output/*
+!output/*.png
 # R / RStudio 暫存
 .Rhistory
 .RData
