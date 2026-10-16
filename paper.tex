@@ -1,0 +1,122 @@
+\documentclass[12pt]{article}
+
+\usepackage{listings}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{eurosym}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{caption,subcaption}
+\usepackage{color}
+\usepackage{setspace}
+\usepackage{comment}
+\usepackage{booktabs}
+\usepackage{footmisc}
+\usepackage[authoryear,sort]{natbib} 
+\usepackage{pdflscape}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[normalem]{ulem}
+\let\underline\relax
+\let\underbar\relax
+\usepackage{sectsty}
+\usepackage{hyperref}
+
+\normalem
+
+\geometry{
+left=1.0in,
+right=1.0in,
+top=1.0in,
+bottom=1.0in
+}
+
+\lstdefinestyle{Rstyle}{
+    language=R,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{teal},
+    stringstyle=\color{red},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    numbersep=8pt,
+    breaklines=true,
+    breakatwhitespace=true,
+    showstringspaces=false,
+    frame=single,
+    columns=fullflexible
+}
+
+\onehalfspacing
+
+
+\begin{document}
+
+
+\begin{titlepage}
+
+\title{%
+Flexible Work, Happier Families? The Effects of \\ Work Flexibility on Family Conflict and Well-Being%
+\thanks{This is a group project for labor economics. We are group 3, EKI! We appreciate the instructor’s guidance and flexible class arrangements (which increases our well-being according to our findings). We also thank the TA and our classmates for their helpful suggestions and discussions.}%
+}
+
+\author{%
+Jiang-Shiang Hu \and Po-Hsun Lai \and Seng-Tong Sio \and Kuang-Lin Tung%
+}
+
+\date{\today}
+
+\maketitle
+
+\vspace{-1em}
+
+
+\begin{abstract} % AI 用簡報自動生成
+We study whether work flexibility improves family functioning and subjective well-being. Using the Panel Study of Family Dynamics (PSFD), a biennial longitudinal survey of Taiwanese families (2014--2024), we examine how working at home and related flexibility measures are associated with work--family conflict and outcomes such as happiness, quality of life, and job and family-life satisfaction. To address selection into flexible arrangements, we combine propensity score matching with panel fixed-effects models that net out time-invariant individual heterogeneity. The project provides evidence on whether flexible work arrangements reduce family conflict and increase well-being, informing debates on workplace practices and family policy.
+
+\vspace{0.5\baselineskip}
+
+\noindent
+\textbf{Keywords:} work flexibility; working from home; work--family conflict; subjective well-being; panel data; Taiwan.
+
+\vspace{0.5\baselineskip}
+
+\noindent
+\textbf{JEL Codes:} J12; J22; I31; C23.
+\end{abstract}
+\end{titlepage}
+
+\doublespacing
+
+\section{Introduction}\label{sec:introduction} % 將相用 AI 草擬
+
+% 聯合國永續目標
+Under SDG 8 (Decent Work and Economic Growth), targets 8.5 and 8.8 highlight the value of flexible hours. Flexible working arrangements safeguard labor dignity and enhance productivity. Moreover, they support vulnerable groups---such as caregivers and people with disabilities---by fostering workplace inclusivity and securing stable employment for all.
+
+% 台灣近年來縮減工時和 頒布《勞工在事業場所外工作時間指導原則》
+Taiwan's Ministry of Labor issued official guidelines for off-site and remote employees. Employers must maintain meticulous attendance logs using flexible tracking methods like mobile apps or login records. Crucially, after-hours messages from supervisors demanding immediate action are legally classified as billable overtime, protecting workers from hidden burnout.
+
+% Pros and cons
+Flexible work arrangements are becoming increasingly common, supported by trends such as working from home and expanded holiday policies. Greater flexibility may reduce work--family conflict and improve happiness by easing time constraints and caregiving burdens. However, for employers, flexibility can raise operating and coordination costs, creating a trade-off between worker well-being and efficiency.
+
+% 文獻（待補）
+
+% 研究問題與貢獻
+However, whether flexible working hours can empirically reduce family conflict and enhance well-being remains to be clarified. They may also, by increasing time spent at home, further blur the boundary between family and work, thereby increasing family conflict and reducing well-being instead. In addition, the effects may not be consistent across industries and genders; this study will use causal inference methods such as PSM and FE to address the above questions.
+
+% 結果（待補）
+
+% 後續段落
+The remainder of this article is organized as follows. Section~\ref{sec:data} introduces the data source---the Panel Study of Family Dynamics (PSFD) and explains how the main variables are measured. Section~\ref{sec:determinants} describes which workers are more likely to adopt flexible arrangements (including working from home) and the potential mechanisms underlying such adoption. Section~\ref{sec:psm} presents the identification strategy and a ``quasi-random assignment'' comparative framework (i.e., propensity score matching) to mitigate concerns about self-selection and omitted variables. Section~\ref{sec:fe} uses panel data to construct fixed-effects models, controlling for time-invariant individual heterogeneity. Section~\ref{sec:conclusion} summarizes the findings and discusses their policy implications.
+
+\section{Panel Study of Family Dynamics (PSFD)}\label{sec:data}
+
+\section{Who Works Flexibly, and Why?}\label{sec:determinants}
+
+\section{As if They Were Randomly Assigned}\label{sec:psm}
+
+\section{When Time-Invariant Variables are Fixed}\label{sec:fe}
+
+\section{Conclusion}\label{sec:conclusion}
+\end{document}
