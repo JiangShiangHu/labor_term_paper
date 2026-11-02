@@ -1,0 +1,537 @@
+\documentclass[xcolor={dvipsnames}]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{etoolbox}
+
+% Style
+\usetheme{Madrid}
+\setbeamertemplate{blocks}[rounded]
+\definecolor{Orange}{RGB}{245, 140, 45} 
+\setbeamercolor*{structure}{bg=white, fg=Orange}
+
+% Make the title page title/subtitle larger
+\setbeamerfont{title}{size=\huge}
+\setbeamerfont{subtitle}{size=\normalsize}
+
+% Show slide numbers on every frame (current / total)
+\setbeamertemplate{footline}[frame number]
+
+% Wider line spacing for bullet lists
+\newenvironment{wideitemize}{%
+  \begin{itemize}
+    \setlength{\itemsep}{0.8em}
+    \setlength{\parskip}{0.4em}
+  }{\end{itemize}}
+
+% Increase spacing for regular itemize lists as well
+\AtBeginEnvironment{itemize}{%
+  \setlength{\itemsep}{0.4em}%
+  \setlength{\parskip}{0.2em}%
+}
+
+\newcommand{\key}[1]{\textcolor{Orange}{\textbf{#1}}}
+
+%------------------------------------------------------------
+\title{Flexible Work, Happier Families?}
+\subtitle{The Effects of Work Flexibility on Family Conflict and Well-Being}
+\author{Jiang-Shiang Hu, Po-Hsun Lai, Seng-Tong Sio, and Kuang-Lin Tung}
+\institute[NTU]{Group 3: EKI}
+\date[]{}
+%------------------------------------------------------------
+
+\begin{document}
+
+\frame{\titlepage}
+
+\begin{frame}{Motivation}
+\begin{itemize}
+    \item Flexible work arrangements are increasingly common.
+    \item Working from home (WFH); additional 5 holidays since 2025.
+    \item \textcolor{Orange}{($+$) Family conflict $\downarrow$, happiness $\uparrow$}
+    \item ($-$) Operating cost $\uparrow$
+\end{itemize}
+
+\vspace{0.5em}
+\centering
+\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{Figure/holiday-is-coming-5ba9af.jpg}
+\end{frame}
+
+
+\begin{frame}{Research Questions}
+\begin{itemize}
+    \item Does \textbf{work flexibility} causally \textcolor{Orange}{\textbf{reduce family conflict}}?
+\end{itemize}
+\vspace{1.5em}
+\[
+\mathrm{Conflict}_{it} = \beta_1\,\mathrm{Flexible}_{it} + X_{it}'\gamma_1 + \varepsilon_{it}
+\]
+\vspace{-0.5em}
+\begin{itemize}
+    \item Hypothesis 1: $\beta_1 < 0$ (conflict decreases)
+\end{itemize}
+\vspace{2.5em}
+\begin{itemize}
+    \item Does \textbf{work flexibility} causally \textcolor{Orange}{\textbf{improve well-being}}?
+\end{itemize}
+\vspace{1.5em}
+\[
+\mathrm{WellBeing}_{it} = \beta_2\,\mathrm{Flexible}_{it} + X_{it}'\gamma_2 + \nu_{it}
+\]
+\vspace{-0.5em}
+\begin{itemize}
+    \item Hypothesis 2: $\beta_2 > 0$ (well-being increases)
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Endogeneity}
+\textbf{Our estimating equation (example outcome: conflict):}
+\[
+\mathrm{Conflict}_{it} = \beta_1\,\mathrm{Flexible}_{it} + X_{it}'\gamma_1 + \varepsilon_{it}
+\]
+
+\begin{wideitemize}
+    \item Key threat: $\mathbb{E}[\varepsilon_{it}\mid \mathrm{Flexible}_{it},X_{it}] \neq 0$.
+    \item If  worker ability $A_i$ $\uparrow$ causes $\mathrm{Flexible}_{it} \uparrow$ and $\mathrm{Conflict}_{it} \downarrow$, 
+    \\then OLS makes overstates conflict reduction $\beta_1$.
+\end{wideitemize}
+\end{frame}
+
+\begin{frame}{Ideal Experiment}
+\begin{wideitemize}
+    \item Randomly assign workers to \textbf{flexible work} vs. \textbf{inflexible work}.
+    \item However, it is not plausible in the real world.
+\end{wideitemize}
+\end{frame}
+
+\begin{frame}{Empirical Strategy I: Propensity Score Matching (PSM)}
+
+\begin{itemize}
+    \item \textbf{Intuition:} Compare workers with similar
+    observed characteristics \\but different work arrangements.
+
+    \item \textbf{Method:} Match workers based on propensity scores:
+    \[
+        p(X_i) = \Pr(Flexible_i = 1 \mid X_i)
+    \]
+
+    \item \textbf{Assumption:}
+    Conditional independence and common support.
+
+    \item \textbf{Limitation:}
+    Cannot account for unobserved confounders.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Empirical Strategy II: Panel Fixed Effects (FE)}
+
+\begin{itemize}
+    \item \textbf{Intuition:} Compare the same individual
+    as their work arrangements change over time.
+
+    \item \textbf{Method:} Control for individual and year fixed effects.
+    \[
+        Y_{it} = \beta Flexible_{it}
+        + X_{it}'\gamma + \alpha_i + \delta_t + \varepsilon_{it}
+    \]
+
+\item \textbf{Assumption:}
+unobserved shocks are unrelated to work arrangements
+in any period, conditional on controls and fixed effects.
+
+    \item \textbf{Limitation:}
+    Cannot account for unobserved time-varying confounders.
+\end{itemize}
+
+\end{frame}
+
+\begin{frame}{Panel Study of Family Dynamics (PSFD)}
+\begin{wideitemize}
+    \item \textbf{Source:} Institute of Sociology, Academia Sinica (via SRDA)
+    \item \textbf{Design:} \textcolor{Orange}{\textbf{Panel}} of Taiwanese families, re-interviewed every 2 years
+    \begin{itemize}
+        \item Same individuals over time $\rightarrow$ \textcolor{Orange}{\textbf{fixed effects}} feasible
+    \end{itemize}
+    \item \textbf{Waves:} 2014, 2016, 2018, 2020, 2022, 2024
+    \item \textbf{Covers:} work arrangements, family relations, well-being
+\end{wideitemize}
+\vspace{0.8em}
+\centering
+\small
+\begin{tabular}{lcccccc}
+\hline
+ & 2014 & 2016 & 2018 & 2020 & 2022 & 2024 \\
+\hline
+Respondents & 4,672 & 4,774 & 6,287 & 5,799 & 5,645 & 5,412 \\
+Work at home (\%) & 8.9 & 8.5 & 9.0 & 7.6 & 8.1 & 6.2 \\
+\hline
+\end{tabular}
+
+\par\vspace{0.3em}
+{\footnotesize \% of workers who answered the commute question.}
+\end{frame}
+
+\begin{frame}{Independent Variables}
+\footnotesize
+\centering
+\begin{tabular}{p{3.6cm}p{5.6cm}c}
+\hline
+\textbf{Variable} & \textbf{Definition} & \textbf{Years} \\
+\hline
+\key{Work at home} & $1$ = works at home;& 2014--2024\\ & $0$ = commutes or unfixed  \\[0.4em]
+Weekly working hours & Hours worked per week & 2014--2024 \\[0.4em]
+\key{Flexibility items} & Decide working hours;\\& leave work for family matters & 2024\\
+\hline
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Outcome Variables}
+\footnotesize
+\centering
+\begin{tabular}{p{3.6cm}p{5.6cm}c}
+\hline
+\textbf{Variable} & \textbf{Definition} & \textbf{Years} \\
+\hline
+\multicolumn{3}{l}{\key{Family conflict}} \\
+\hspace{0.8em}Work-family conflict & i\ tired after work $\rightarrow$ home care; & 2020, 2024 \\
+ & ii\ too little time $\rightarrow$ family duties; & \\
+\hline
+\multicolumn{3}{l}{\key{Well-being}} \\
+\hspace{0.8em}Happiness & Self-reported (1--7) & 2014--2024 \\
+\hspace{0.8em}Quality of life & Past year (1--7) & 2014--2024 \\
+\hspace{0.8em}Job satisfaction & 4-point (reverse coded) & 2014--2024 \\
+\hspace{0.8em}Family-life satisfaction & 4-point (reverse coded) & 2014--2024 \\
+\hline
+\end{tabular}
+
+\vspace{0.6em}
+\raggedright
+\key{Note:} satisfaction $\uparrow$ = better; conflict $\uparrow$ = worse.
+\end{frame}
+
+\begin{frame}{Control Variables}
+\small
+\begin{columns}[T]
+\column{0.48\textwidth}
+\key{Demographic}
+\begin{itemize}
+    \item Gender, age
+    \item Education
+    \item Marital status
+\end{itemize}
+\key{Family}
+\begin{itemize}
+    \item Number of children
+    \item Age of youngest child
+    \item Living with parents
+\end{itemize}
+\column{0.48\textwidth}
+\key{Work}
+\begin{itemize}
+    \item Employment type
+    \item Industry
+    \item Annual income
+\end{itemize}
+\key{Health and context}
+\begin{itemize}
+    \item Self-rated health
+    \item Region
+    \item Survey year
+\end{itemize}
+\end{columns}
+\vspace{0.8em}
+\footnotesize
+Time-invariant controls $\rightarrow$ absorbed by fixed effects; used in \key{PSM}.
+\end{frame}
+
+
+\begin{frame}{Discussion}
+    \begin{itemize}
+        \item Thank you for your listening. Welcome any suggestions.
+    \end{itemize}
+\end{frame}
+
+% Appendix
+\begin{frame}{Appendix - Samples}
+\small
+\centering
+\begin{tabular}{p{4.3cm}rrp{3.3cm}}
+\hline
+\textbf{Sample} & \textbf{N} & \textbf{WFH}  \\
+\hline
+All respondents & 5,412 & -- \\
+\key{Sample 1}: workers & 4,346 & 271 (6.2\%)  \\
+\key{Sample 2}:  workers \\ with flexibility \& conflict data & 3,746 & 130 (3.5\%) \\
+\hline
+\end{tabular}
+
+\vspace{0.6em}
+\raggedright\footnotesize
+\key{Sample 1}: currently working and answered WFH problem .\\[0.3em]
+\key{Sample 2}: Sample 1 members who were also asked the job-flexibility and work--family.
+\end{frame}
+
+
+\begin{frame}{Appendix - Distribution of Independent Variables}
+\scriptsize
+\centering
+\begin{tabular}{p{4.2cm}p{4.2cm}r}
+\hline
+\textbf{Variable} & \textbf{Response} & \textbf{\%} \\
+\hline
+\key{Work at home} (N=4,346) & Yes (works at home) & 6.2\% \\
+ & No (commutes) & 93.8\% \\
+\hline
+\key{Decide working hours} (N=3,746) & Boss decides, cannot change & 50.8\% \\
+ & Can partly decide & 38.1\% \\
+ & Can fully decide & 11.1\% \\
+\hline
+\key{leave work for family matters} & Not difficult at all & 29.3\% \\
+ (N=3,728) & Not very difficult & 37.5\% \\
+ & Somewhat difficult & 19.2\% \\
+ & Very difficult & 14.0\% \\
+\hline
+Hours outside workplace & $>$ 0 hours & 28.9\% \\
+(N=3,635)  & Mean (SD), hours/week & 5.45 (12.50) \\
+\hline
+Weekly working hours(N=4,247) & Mean (SD) & 43.33 (12.10) \\
+\hline
+\end{tabular}
+
+\vspace{0.4em}
+\raggedright\tiny
+Work at home and weekly hours: Sample 1. Other items: Sample 2.
+\end{frame}
+
+
+\begin{frame}{Appendix - Distribution of Work--Family Conflict}
+\scriptsize
+\centering
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lrrrrrrr}
+\hline
+\textbf{How often (past 3 months)} & Never & Rarely & Sometimes & Often & Always & Mean & N \\
+\hline
+\multicolumn{8}{l}{\key{Work $\rightarrow$ family}} \\
+\hspace{0.8em}(i) Too tired for home care & 18.3\% & 39.0\% & 25.9\% & 13.3\% & 3.6\% & 2.45 & 3,741 \\
+\hspace{0.8em}(ii) Too little time for family & 27.4\% & 35.3\% & 23.2\% & 10.7\% & 3.5\% & 2.27 & 3,736 \\
+\multicolumn{8}{l}{\key{Family $\rightarrow$ work}} \\
+\hspace{0.8em}(iii) Tired at work from family care & 37.8\% & 37.3\% & 17.4\% & 5.7\% & 1.8\% & 1.96 & 3,729 \\
+\hspace{0.8em}(iv) Hard to focus due to family & 44.8\% & 41.4\% & 11.1\% & 2.0\% & 0.6\% & 1.72 & 3,736 \\
+\hline
+\end{tabular}
+
+\vspace{0.6em}
+\raggedright\footnotesize
+Scale 1 (never) -- 5 (always); higher = more conflict.
+\end{frame}
+
+
+\begin{frame}{Appendix - Distribution of Well-Being}
+\scriptsize
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrrrr}
+\hline
+\textbf{1 (worst) -- 7 (best)} & 1 & 2 & 3 & 4 & 5 & 6 & 7 & Mean & N \\
+\hline
+Happiness & 1.5\% & 1.5\% & 6.2\% & 18.9\% & 36.1\% & 24.3\% & 11.4\% & 5.06 & 4,342 \\
+Quality of life (past year) & 1.0\% & 2.1\% & 6.8\% & 19.7\% & 33.5\% & 24.4\% & 12.5\% & 5.06 & 4,345 \\
+\hline
+\end{tabular}
+
+\vspace{0.8em}
+\begin{tabular}{lrrrrr}
+\hline
+ & Very sat. & Fairly sat. & Not very sat. & Very dissat. & N \\
+\hline
+Job satisfaction & 16.2\% & 71.9\% & 10.9\% & 1.0\% & 4,334 \\
+Family-life satisfaction & 25.2\% & 67.2\% & 6.4\% & 1.2\% & 4,326 \\
+\hline
+\end{tabular}
+
+\vspace{0.6em}
+\raggedright\footnotesize
+% Sample 1. Satisfaction items are reverse coded in the analysis (higher = more satisfied).
+\end{frame}
+
+
+\begin{frame}{Appendix - Prob 1: Who Answered the Flexibility \& Conflict Items?}
+\scriptsize
+\centering
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Employer type} & \textbf{Workers} & \textbf{In Sample 2} & \textbf{\% of type in S2} & \textbf{\% of Sample 2} \\
+\hline
+\multicolumn{5}{l}{\key{Employee}} \\
+\hspace{0.8em}Private employer & 2,665 & 2,620 & 98.3\% & 69.9\% \\
+\hspace{0.8em}Public enterprise & 134 & 134 & 100.0\% & 3.6\% \\
+\hspace{0.8em}Government & 476 & 469 & 98.5\% & 12.5\% \\
+\hspace{0.8em}Non-profit & 181 & 176 & 97.2\% & 4.7\% \\
+\cline{2-5}
+\hspace{0.8em}\textit{Subtotal} & \textit{3,456} & \textit{3,399} & \textit{98.4\%} & \textit{90.7\%} \\
+\multicolumn{5}{l}{\key{Self-employed / employer / partner}} \\
+\hspace{0.8em}Own-account, no employees & 248 & 60 & 24.2\% & 1.6\% \\
+\hspace{0.8em}Employer, with employees & 270 & 66 & 24.4\% & 1.8\% \\
+\hspace{0.8em}Partner, no employees & 61 & 23 & 37.7\% & 0.6\% \\
+\cline{2-5}
+\hspace{0.8em}\textit{Subtotal} & \textit{579} & \textit{149} & \textit{25.7\%} & \textit{4.0\%} \\
+\multicolumn{5}{l}{\key{Family worker}} \\
+\hspace{0.8em}Family business, paid & 236 & 170 & 72.0\% & 4.5\% \\
+\hspace{0.8em}Family business, unpaid & 49 & 13 & 26.5\% & 0.3\% \\
+\cline{2-5}
+\hspace{0.8em}\textit{Subtotal} & \textit{285} & \textit{183} & \textit{64.2\%} & \textit{4.9\%} \\
+\hline
+All workers (Sample 1) & 4,346 & 3,746 & 86.2\% & 100.0\% \\
+\hline
+\end{tabular}
+
+\vspace{0.4em}
+\raggedright\tiny
+Classification uses ``For whom do you work?''\\
+\footnotesize\key{Implication:} Sample 2 is 90.7\% employees $\rightarrow$ results generalize only to employees.
+\end{frame}
+
+\begin{frame}{Appendix - Prob(2): Who Works at Home?}
+\scriptsize
+\centering
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Employer type} & \textbf{Workers} & \textbf{WFH} & \textbf{\% WFH in type} & \textbf{\% of all WFH} \\
+\hline
+\multicolumn{5}{l}{\key{Employee}} \\
+\hspace{0.8em}Private employer & 2,665 & 43 & 1.6\% & 15.9\% \\
+\hspace{0.8em}Public enterprise & 134 & 0 & 0.0\% & 0.0\% \\
+\hspace{0.8em}Government & 476 & 15 & 3.2\% & 5.5\% \\
+\hspace{0.8em}Non-profit & 181 & 2 & 1.1\% & 0.7\% \\
+\cline{2-5}
+\hspace{0.8em}\textit{Subtotal} & \textit{3,456} & \textit{60} & \textit{1.7\%} & \textit{22.1\%} \\
+\multicolumn{5}{l}{\key{Self-employed / employer / partner}} \\
+\hspace{0.8em}Own-account, no employees & 248 & 72 & 29.0\% & 26.6\% \\
+\hspace{0.8em}Employer, with employees & 270 & 57 & 21.1\% & 21.0\% \\
+\hspace{0.8em}Partner, no employees & 61 & 18 & 29.5\% & 6.6\% \\
+\cline{2-5}
+\hspace{0.8em}\textit{Subtotal} & \textit{579} & \textit{147} & \textit{25.4\%} & \textit{54.2\%} \\
+\multicolumn{5}{l}{\key{Family worker}} \\
+\hspace{0.8em}Family business, paid & 236 & 42 & 17.8\% & 15.5\% \\
+\hspace{0.8em}Family business, unpaid & 49 & 19 & 38.8\% & 7.0\% \\
+\cline{2-5}
+\hspace{0.8em}\textit{Subtotal} & \textit{285} & \textit{61} & \textit{21.4\%} & \textit{22.5\%} \\
+\hline
+All workers (Sample 1) & 4,346 & 271 & 6.2\% & 100.0\% \\
+\hline
+\end{tabular}
+
+\vspace{0.4em}
+\raggedright\scriptsize
+\key{Most WFH workers are self-employed or family workers}: employees are only 22.1\% of all WFH.\\
+But most self-employed still commute: only 25.4\% of them work at home (74.6\% do not).\\
+$\Rightarrow$ WFH vs.\ non-WFH partly compares self-employed vs.\ employees (omitted variable).
+\end{frame}
+
+\begin{frame}{Appendix -Prob3: Flexibility Measures Capture Different Things}
+\scriptsize
+\centering
+\begin{tabular}{lr@{\hspace{16pt}}r@{\hspace{16pt}}r@{\hspace{16pt}}r}
+\hline
+Pearson correlations & (1) & (2) & (3) & (4) \\
+\hline
+(1) Work at home & 1 &  &  &  \\
+(2) Decide working hours & 0.20\rlap{$^{***}$} & 1 &  &  \\
+(3) Easy to leave for family & 0.11\rlap{$^{***}$} & 0.29\rlap{$^{***}$} & 1 &  \\
+(4) Hours outside workplace & 0.04\rlap{$^{**}$} & 0.16\rlap{$^{***}$} & 0.05\rlap{$^{***}$} & 1 \\
+\hline
+\end{tabular}
+
+\vspace{0.3em}
+{\tiny  N = 3,642--3,747.  $^{**}$ p$<$.05, $^{***}$ p$<$.01.}
+
+\vspace{0.6em}
+\begin{tabular}{lrr}
+\hline
+Descriptive Stat & \textbf{WFH} & \textbf{Non-WFH} \\
+\hline
+Boss decides working hours & 17.7\% & 52.0\% \\
+Fully decides working hours & 50.0\% & 9.7\% \\
+Zero hours outside workplace & 65.0\% & 71.3\% \\
+\hline
+\end{tabular}
+
+\vspace{0.4em}
+\raggedright\footnotesize
+\key{Low correlations} $\rightarrow$ do not combine into one index; report each measure separately. Most WFH workers report zero hours outside the workplace: home $\neq$ remote work.
+\end{frame}
+
+
+\begin{frame}{Appendix - Descriptive Statistics by WFH: X and Y}
+\scriptsize
+\centering
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabular}{lrrr@{\hspace{16pt}}r}
+\hline
+ & \textbf{WFH} & \textbf{Non-WFH} & \textbf{Diff.} & \textbf{N (WFH / non)} \\
+\hline
+\multicolumn{5}{l}{\key{Independent variables}} \\
+\hspace{0.8em}Decide working hours (1--3) & 2.32 & 1.58 & 0.75\rlap{$^{***}$} & 130 / 3,616 \\
+\hspace{0.8em}Easy to leave for family (1--4) & 3.40 & 2.80 & 0.60\rlap{$^{***}$} & 130 / 3,617 \\
+\hspace{0.8em}Hours outside workplace & 8.09 & 5.35 & 2.74\rlap{$^{**}$} & 123 / 3,527 \\
+\hspace{0.8em}Weekly working hours & 44.93 & 43.23 & 1.70 & 255 / 3,992 \\
+\multicolumn{5}{l}{\key{Family conflict} (1--5)} \\
+\hspace{0.8em}Work$\rightarrow$family index & 2.08 & 2.37 & -0.29\rlap{$^{***}$} & 130 / 3,624 \\
+\hspace{0.8em}(i) Too tired after work & 2.05 & 2.46 & -0.42\rlap{$^{***}$} & 130 / 3,631 \\
+\hspace{0.8em}(ii) Too much time at work & 2.12 & 2.28 & -0.16 & 130 / 3,626 \\
+\hspace{0.8em}Family$\rightarrow$work index & 1.74 & 1.85 & -0.11 & 129 / 3,618 \\
+\multicolumn{5}{l}{\key{Well-being}} \\
+\hspace{0.8em}Happiness (1--7) & 5.32 & 5.04 & 0.29\rlap{$^{***}$} & 271 / 4,071 \\
+\hspace{0.8em}Quality of life (1--7) & 5.24 & 5.05 & 0.19\rlap{$^{***}$} & 271 / 4,074 \\
+\hspace{0.8em}Job satisfaction (1--4) & 3.16 & 3.02 & 0.13\rlap{$^{***}$} & 270 / 4,064 \\
+\hspace{0.8em}Family-life satisfaction (1--4) & 3.26 & 3.16 & 0.10\rlap{$^{***}$} & 270 / 4,056 \\
+\hline
+\end{tabular}
+
+\vspace{0.4em}
+\raggedright\tiny
+Means (\% for binary variables). Diff.\ = WFH $-$ non-WFH; \\
+Welch t-test (continuous) or $\chi^2$ test (binary). $^{**}$ p$<$.05, $^{***}$ p$<$.01.
+\end{frame}
+
+
+\begin{frame}{Appendix - Descriptive Statistics by WFH: Controls}
+\scriptsize
+\centering
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabular}{lrrr@{\hspace{16pt}}r}
+\hline
+ & \textbf{WFH} & \textbf{Non-WFH} & \textbf{Diff.} & \textbf{N (WFH / non)} \\
+\hline
+Female & 49.8\% & 44.4\% & 5.4 pp\rlap{$^{*}$} & 271 / 4,075 \\
+Age & 45.61 & 41.73 & 3.89\rlap{$^{***}$} & 271 / 4,075 \\
+Married & 64.3\% & 55.6\% & 8.7 pp\rlap{$^{***}$} & 269 / 4,060 \\
+Number of children & 1.46 & 1.03 & 0.43\rlap{$^{***}$} & 271 / 4,071 \\
+Lives with parents & 24.9\% & 34.0\% & -9.1 pp\rlap{$^{***}$} & 269 / 4,069 \\
+Log monthly income & 9.76 & 10.75 & -1.00\rlap{$^{***}$} & 241 / 3,870 \\
+Self-rated health (1--5) & 3.47 & 3.37 & 0.10\rlap{$^{**}$} & 271 / 4,074 \\
+Employee & 22.4\% & 83.8\% & -61.4 pp\rlap{$^{***}$} & 268 / 4,052 \\
+Self-employed / employer / partner & 54.9\% & 10.7\% & 44.2 pp\rlap{$^{***}$} & 268 / 4,052 \\
+Family worker & 22.8\% & 5.5\% & 17.2 pp\rlap{$^{***}$} & 268 / 4,052 \\
+Edu: junior high or below & 8.9\% & 4.6\% & 4.2 pp\rlap{$^{***}$} & 271 / 4,074 \\
+Edu: graduate & 13.7\% & 18.5\% & -4.8 pp\rlap{$^{*}$} & 271 / 4,074 \\
+Ind: manufacturing, construction & 18.9\% & 36.9\% & -18.0 pp\rlap{$^{***}$} & 259 / 3,757 \\
+Ind: trade, transport, food & 32.4\% & 22.9\% & 9.6 pp\rlap{$^{***}$} & 259 / 3,757 \\
+Ind: ICT, finance, professional & 20.5\% & 11.7\% & 8.8 pp\rlap{$^{***}$} & 259 / 3,757 \\
+Ind: public admin, edu., health & 10.4\% & 18.4\% & -8.0 pp\rlap{$^{***}$} & 259 / 3,757 \\
+Ind: other services & 15.8\% & 8.0\% & 7.8 pp\rlap{$^{***}$} & 259 / 3,757 \\
+Region: North & 40.7\% & 51.3\% & -10.6 pp\rlap{$^{***}$} & 258 / 4,005 \\
+Region: South & 29.8\% & 24.7\% & 5.2 pp\rlap{$^{*}$} & 258 / 4,005 \\
+\hline
+\end{tabular}
+
+\vspace{0.4em}
+\raggedright\tiny Means (\% for binary variables). Diff.\ = WFH $-$ non-WFH; \\ Welch t-test (continuous) or $\chi^2$ test (binary). $^{*}$ p$<$.1, $^{**}$ p$<$.05, $^{***}$ p$<$.01. \\ Not significant: Child under 6, senior high / vocational, college / university, agriculture, Central, East, Islands.
+\end{frame}
+
+\end{document}
