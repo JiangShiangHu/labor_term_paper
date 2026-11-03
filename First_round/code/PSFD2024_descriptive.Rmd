@@ -1,0 +1,1005 @@
+---
+title: "工作彈性、家庭衝突與幸福感：PSFD 2024 敘述統計與相關分析"
+author: "Group 3: EKI"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    df_print: kable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+library(haven)
+library(dplyr)
+library(tidyr)
+library(fixest)
+library(knitr)
+# Hmisc 只用 rcorr()，不 library() 以免遮蔽 dplyr 的函數
+```
+
+# 這份檔案在做什麼
+
+- **研究問題**：工作彈性（在家工作、可以自己決定上下班時間等）跟「家庭衝突」「幸福感」是正相關還是負相關？
+- **資料**：PSFD 2024（`data/2024_data/psfd_rr2024_v202603_spss.sav`）。因為只有一年，本檔只做**橫斷面**的敘述統計、相關係數與初步 OLS，結果都是**相關，不是因果**。
+- **結構**
+  1. 資料清理與變數建構
+  2. 各變數的分布（次數與比例）
+  3. **三個資料上的挑戰**：分析前必須先知道的樣本與衡量問題
+  4. Table 1：在家工作者 vs. 非在家工作者的敘述統計
+  5. Table 2：相關矩陣
+  6. Table 3–4：初步 OLS（不加控制 vs. 加控制）
+- 所有比例都是**未加權**的樣本比例。
+
+# 資料讀取與清理
+
+## 讀取
+
+```{r load}
+raw <- read_sav("../../data/2024_data/psfd_rr2024_v202603_spss.sav")
+dim(raw)
+```
+
+## 缺失碼
+
+PSFD 的負數全部是特殊碼：-10 跳答（這題不適用於此人，所以沒被問到）、-9 遺漏、-8 拒答、-6 不知道、-11 不合理值（收入題另有 -5、-2、-1）。分析時一律當作缺失值。
+
+**表：主要變數的有效樣本數與缺失碼人數。** 「跳答」很多代表這題只問特定的人（例如只問有工作的人）。
+
+```{r clean-fn}
+clean <- function(x) { x <- as.numeric(x); x[x < 0] <- NA; x }
+
+miss_vars <- c(
+  c14z01r1 = "在家工作（通勤方式）",
+  c19br1   = "每週工時",
+  c19d     = "上下班時間決定權",
+  c19e     = "工作中離開處理私事的困難度",
+  c19cr1   = "在工作場所以外工作的時數",
+  c19i01   = "工作→家庭衝突 (1)：上班太累沒力氣照料家",
+  c19i02   = "工作→家庭衝突 (2)：工作太多時間難盡家庭責任",
+  c19i03   = "家庭→工作衝突 (3)：為照料家裡上班很疲倦",
+  c19i04   = "家庭→工作衝突 (4)：家裡事務上班難專心",
+  a06      = "快樂程度",
+  a09      = "過去一年生活品質",
+  c03      = "工作滿意度",
+  f17      = "家庭生活滿意度")
+
+lapply(names(miss_vars), function(v) {
+  x <- as.numeric(raw[[v]])
+  data.frame(變數意義 = miss_vars[[v]], 題號 = v,
+             有效樣本 = sum(x >= 0, na.rm = TRUE),
+             `-10跳答` = sum(x == -10, na.rm = TRUE),
+             `-9遺漏` = sum(x == -9, na.rm = TRUE),
+             `-8拒答` = sum(x == -8, na.rm = TRUE),
+             `-6不知道` = sum(x == -6, na.rm = TRUE), check.names = FALSE)
+}) |> bind_rows() |> kable(row.names = FALSE)
+```
+
+## 變數建構
+
+**表：變數定義。** 「方向」欄說明數字越大代表什麼；有標「反向」的題目，原始問卷是數字越大越差，已經轉成數字越大越好。
+
+| 角色 | 變數意義 | 程式變數名 | 原題號 | 建構方式 | 方向 |
+|---|---|---|---|---|---|
+| 自變數（工作彈性） | 在家工作 | `wfh` | c14z01r1 | 1 = 在住處工作；0 = 需要通勤（時間固定或不固定） | 1 = 在家 |
+| 自變數（工作彈性） | 上下班時間決定權 | `c19d` | c19d | 1 老闆決定／2 多少可決定／3 完全可決定 | 越大越有彈性 |
+| 自變數（工作彈性） | 容易離開處理私事 | `leave_easy` | c19e | 5 − 原始值（原 1 一點也不困難 … 4 很困難） | 越大越容易（反向） |
+| 自變數（工作彈性） | 在工作場所以外工作的時數 | `hrs_out` | c19cr1 | 每週小時數 | 越大越常在外工作 |
+| 自變數（工作彈性） | 有沒有在工作場所以外工作 | `any_out` | c19cr1 | 1 = 時數 > 0 | |
+| 自變數 | 每週工時 | `hours` | c19br1 | 每週小時數 | |
+| 依變數（家庭衝突） | 工作→家庭衝突 (1) 上班太累 | `wfc1` | c19i01 | 1 從未 … 5 總是 | 越大衝突越多 |
+| 依變數（家庭衝突） | 工作→家庭衝突 (2) 工作時間太多 | `wfc2` | c19i02 | 同上 | 越大衝突越多 |
+| 依變數（家庭衝突） | 家庭→工作衝突 (3) 照料家裡很累 | `fwc3` | c19i03 | 同上 | 越大衝突越多 |
+| 依變數（家庭衝突） | 家庭→工作衝突 (4) 家事難專心 | `fwc4` | c19i04 | 同上 | 越大衝突越多 |
+| 依變數（家庭衝突） | 工作→家庭衝突指數 | `wfc` | | (1) 與 (2) 的平均 | 越大衝突越多 |
+| 依變數（家庭衝突） | 家庭→工作衝突指數 | `fwc` | | (3) 與 (4) 的平均 | 越大衝突越多 |
+| 依變數（幸福感） | 快樂程度 | `happy` | a06 | 1–7 | 越大越快樂 |
+| 依變數（幸福感） | 過去一年生活品質 | `life` | a09 | 1–7 | 越大越好 |
+| 依變數（幸福感） | 工作滿意度 | `jobsat` | c03 | 5 − 原始值（原 1 很滿意 … 4 很不滿意） | 越大越滿意（反向） |
+| 依變數（幸福感） | 家庭生活滿意度 | `famsat` | f17 | 5 − 原始值 | 越大越滿意（反向） |
+| 控制變數（人口） | 女性 | `female` | a01 | 1 = 女 | |
+| 控制變數（人口） | 年齡 | `age` | a02z01 | 113 − 民國出生年 | |
+| 控制變數（人口） | 教育程度 | `edu` | b01 | 國中以下（1–4）／高中職（5–8）／專科大學（9–13）／研究所（14–15）；其他 → 缺失 | |
+| 控制變數（人口） | 已婚 | `married` | d02b | 1 = 已婚 | |
+| 控制變數（家庭） | 子女數 | `nchild` | g02z01 | 人數 | |
+| 控制變數（家庭） | 有 6 歲以下子女 | `kid_u6` | g08z01c1–c6 | 用各子女出生年算出最小子女年齡，< 6 歲 = 1；無子女 = 0 | |
+| 控制變數（家庭） | 與父母同住 | `live_parent` | f15z01、f16z01、f16z02 | 與父或母同住 = 1；獨居 = 0 | |
+| 控制變數（工作） | 就業類型 | `emp3` | c05r1 | 受僱者（私人、公營、政府、非營利）／自營・老闆・合夥／家屬工作者（幫家裡工作，有薪或無薪）；其他 → 缺失 | |
+| 控制變數（工作） | 受僱者 | `employee` | c05r1 | 1 = 受僱者 | |
+| 控制變數（工作） | 行業 | `industry` | c07r1 | 行業代碼歸併為 6 大類 | |
+| 控制變數（工作） | 月收入（取 log） | `ln_inc` | c15r1 | log(月收入 + 1) | |
+| 控制變數（健康與地區） | 自評健康 | `health` | a11 | 6 − 原始值（原 1 很好 … 5 很不好） | 越大越健康（反向） |
+| 控制變數（健康與地區） | 居住地區 | `region` | x05 | 郵遞區號歸併為北／中／南／東／離島；國外、不固定 → 缺失 | |
+
+```{r construct}
+# 最小子女年齡：取所有子女出生年中最大者
+by_mat <- sapply(paste0("g08z01c", 1:6), function(v) {
+  x <- clean(raw[[v]]); x[x > 113] <- NA; x
+})
+max_by <- apply(by_mat, 1, function(r) if (all(is.na(r))) NA else max(r, na.rm = TRUE))
+
+region_of <- function(z) case_when(
+  z %in% c(209:212, 880:896)        ~ "離島",
+  z >= 100 & z <= 349               ~ "北部",   # 北北基桃竹、宜蘭
+  (z >= 350 & z <= 559) | (z >= 630 & z <= 655) ~ "中部",  # 苗中彰投雲
+  (z >= 600 & z <= 625) | (z >= 700 & z <= 947) ~ "南部",  # 嘉南高屏
+  z >= 950 & z <= 983               ~ "東部",   # 花東
+  TRUE ~ NA_character_)
+
+industry_of <- function(z) case_when(
+  z >= 1  & z <= 3  ~ "農林漁牧",
+  z >= 5  & z <= 43 ~ "製造營造礦業水電",
+  z >= 45 & z <= 56 ~ "批發零售運輸餐飲",
+  z >= 58 & z <= 76 ~ "資通金融專業",
+  z >= 83 & z <= 88 ~ "公行教育醫療",
+  (z >= 77 & z <= 82) | (z >= 90 & z <= 96) ~ "其他服務",
+  TRUE ~ NA_character_)
+
+commute <- clean(raw$c14z01r1)
+
+d <- tibble(
+  id         = as.numeric(raw$x01),
+  wfh        = ifelse(is.na(commute), NA, as.integer(commute == 1)),
+  c19d       = clean(raw$c19d),
+  leave_easy = 5 - clean(raw$c19e),
+  hrs_out    = clean(raw$c19cr1),
+  hours      = clean(raw$c19br1),
+  wfc1 = clean(raw$c19i01), wfc2 = clean(raw$c19i02),
+  fwc3 = clean(raw$c19i03), fwc4 = clean(raw$c19i04),
+  happy  = clean(raw$a06),
+  life   = clean(raw$a09),
+  jobsat = 5 - clean(raw$c03),
+  famsat = 5 - clean(raw$f17),
+  female = as.integer(clean(raw$a01) == 2),
+  age    = 113 - clean(raw$a02z01),
+  b01    = clean(raw$b01),
+  married = as.integer(clean(raw$d02b) == 2),
+  nchild = clean(raw$g02z01),
+  youngest_age = 113 - max_by,
+  f16_fa = clean(raw$f16z01), f16_mo = clean(raw$f16z02), f15 = clean(raw$f15z01),
+  c05 = clean(raw$c05r1),
+  c05_lab = ifelse(as.numeric(raw$c05r1) < 0, "雇主類型缺失（不知道、遺漏）",
+                   as.character(as_factor(raw$c05r1, levels = "labels"))),
+  c07 = clean(raw$c07r1),
+  inc = clean(raw$c15r1),
+  health = 6 - clean(raw$a11),
+  x05 = clean(raw$x05)
+) |>
+  mutate(
+    any_out = as.integer(hrs_out > 0),
+    wfc = (wfc1 + wfc2) / 2,
+    fwc = (fwc3 + fwc4) / 2,
+    edu = case_when(b01 <= 4 ~ "國中以下", b01 <= 8 ~ "高中職",
+                    b01 <= 13 ~ "專科大學", b01 <= 15 ~ "研究所",
+                    TRUE ~ NA_character_),
+    edu = factor(edu, levels = c("國中以下","高中職","專科大學","研究所")),
+    kid_u6 = case_when(nchild == 0 ~ 0L,
+                       !is.na(youngest_age) ~ as.integer(youngest_age < 6),
+                       TRUE ~ NA_integer_),
+    live_parent = case_when(f15 == 2 ~ 0L,
+                            f16_fa == 1 | f16_mo == 1 ~ 1L,
+                            f16_fa == 0 & f16_mo == 0 ~ 0L,
+                            TRUE ~ NA_integer_),
+    emp3 = case_when(c05 %in% c(3,4,6,7) ~ "受僱者",
+                     c05 %in% c(1,2,9)   ~ "自營老闆合夥",
+                     c05 %in% c(5,8)     ~ "家屬工作者",
+                     TRUE ~ NA_character_),
+    emp3 = factor(emp3, levels = c("受僱者","自營老闆合夥","家屬工作者")),
+    employee = as.integer(emp3 == "受僱者"),
+    emp3_lab = ifelse(is.na(emp3), "無法歸類（其他或缺失）", as.character(emp3)),
+    industry = factor(industry_of(c07)),
+    ln_inc = log(inc + 1),
+    region = factor(region_of(x05), levels = c("北部","中部","南部","東部","離島")),
+    in_s1 = !is.na(wfh),
+    in_s2 = !is.na(wfh) & !is.na(c19d)
+  )
+
+s1 <- d |> filter(in_s1)
+s2 <- d |> filter(in_s2)
+```
+
+## 樣本定義
+
+PSFD 有一組問題**只問部分工作者**：上下班時間決定權、工作中離開處理私事的困難度、在工作場所以外工作的時數，以及四題工作與家庭衝突。下面把這組題目叫做「**工作彈性與衝突題**」。有沒有被問到這組題目，決定了一個人能不能進入「彈性 → 家庭衝突」的分析。
+
+**表：兩個分析樣本。**
+
+```{r sample-def}
+data.frame(
+  樣本 = c("全部受訪者", "樣本一：工作者", "樣本二：有工作彈性與衝突資料的工作者"),
+  白話定義 = c(
+    "2024 年所有受訪者",
+    "目前有工作，並回答了「上下班通勤方式」的人（所以知道他是不是在家工作）",
+    "樣本一中，同時有被問到並回答「工作彈性與衝突題」的人"),
+  程式判斷方式 = c("全部", "c14z01r1 非缺失", "c14z01r1 與 c19d 皆非缺失"),
+  人數 = c(nrow(d), nrow(s1), nrow(s2)),
+  能分析什麼 = c("—",
+            "在家工作 → 幸福感（快樂、生活品質、工作滿意、家庭滿意）",
+            "所有工作彈性指標 → 家庭衝突與幸福感")
+) |> kable(row.names = FALSE)
+```
+
+# 各變數的分布（次數與比例）
+
+```{r freq-fn}
+# 用 SPSS 的 value label 做次數表（比例以有效樣本為分母）
+freq_tab <- function(v) {
+  x <- raw[[v]]; xn <- as.numeric(x)
+  ok <- xn >= 0 & !is.na(xn)
+  lab <- as.character(as_factor(x, levels = "labels"))[ok]
+  tb <- table(factor(lab, levels = unique(lab[order(xn[ok])])))
+  data.frame(選項 = names(tb), 人數 = as.integer(tb),
+             比例 = sprintf("%.1f%%", 100 * as.numeric(tb) / sum(tb))) |>
+    rbind(data.frame(選項 = "合計（有效）", 人數 = sum(tb), 比例 = "100%")) |>
+    kable(row.names = FALSE)
+}
+
+likert <- function(vars, labels, lv) {
+  out <- lapply(seq_along(vars), function(i) {
+    x <- clean(raw[[vars[i]]])
+    tb <- table(factor(x, levels = seq_along(lv)))
+    c(題目 = labels[i], N = sum(tb),
+      setNames(sprintf("%.1f%%", 100 * tb / sum(tb)), lv),
+      平均 = sprintf("%.2f", mean(x, na.rm = TRUE)))
+  })
+  as.data.frame(do.call(rbind, out)) |> kable(row.names = FALSE)
+}
+```
+
+## 自變數：工作彈性
+
+**表：在家工作（通勤方式）。** 「在住處工作」就是在家工作。
+
+```{r freq-wfh}
+freq_tab("c14z01r1")
+```
+
+**表：上下班時間決定權。**
+
+```{r freq-c19d}
+freq_tab("c19d")
+```
+
+**表：工作中離開一兩小時處理私事的困難度（原始方向，數字越大越困難）。**
+
+```{r freq-c19e}
+freq_tab("c19e")
+```
+
+**表：在工作場所以外工作的時數、每週工時。**
+
+```{r freq-cont}
+data.frame(
+  變數意義 = c("在工作場所以外工作的時數（小時/週）", "每週工時（小時/週）"),
+  N = c(sum(!is.na(d$hrs_out)), sum(!is.na(d$hours))),
+  平均 = round(c(mean(d$hrs_out, na.rm = TRUE), mean(d$hours, na.rm = TRUE)), 2),
+  標準差 = round(c(sd(d$hrs_out, na.rm = TRUE), sd(d$hours, na.rm = TRUE)), 2),
+  中位數 = c(median(d$hrs_out, na.rm = TRUE), median(d$hours, na.rm = TRUE)),
+  大於0的比例 = c(sprintf("%.1f%%", 100 * mean(d$any_out, na.rm = TRUE)), "—")
+) |> kable(row.names = FALSE)
+```
+
+## 依變數：家庭衝突
+
+**表：四題家庭衝突的分布（列百分比）。** 前兩題是「工作干擾家庭」，後兩題是「家庭干擾工作」。
+
+```{r freq-conflict}
+likert(c("c19i01","c19i02","c19i03","c19i04"),
+       c("(1) 上班太累沒力氣照料家 [工作→家庭]",
+         "(2) 工作太多時間難盡家庭責任 [工作→家庭]",
+         "(3) 為照料家裡上班很疲倦 [家庭→工作]",
+         "(4) 家裡事務上班難集中精神 [家庭→工作]"),
+       c("1從未","2偶爾","3有時","4經常","5總是"))
+```
+
+## 依變數：幸福感
+
+**表：快樂程度與生活品質（1 最差 … 7 最好，列百分比）。**
+
+```{r freq-happy}
+likert(c("a06","a09"), c("快樂程度", "過去一年生活品質"), as.character(1:7))
+```
+
+**表：工作滿意度與家庭生活滿意度（原始方向：數字越大越不滿意；後面分析時已經反向）。**
+
+```{r freq-sat}
+likert(c("c03","f17"), c("工作滿意度", "家庭生活滿意度"),
+       c("1很滿意","2還算滿意","3不太滿意","4很不滿意"))
+```
+
+# 三個資料上的挑戰
+
+```{r challenge-numbers}
+# 下面文字中引用的數字都由這裡計算
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+s2_emp_share   <- mean(s2$employee == 1, na.rm = TRUE)
+s1_wfh_n       <- sum(s1$wfh == 1)
+s2_wfh_n       <- sum(s2$wfh == 1)
+wfh_emp3       <- s1 |> filter(wfh == 1) |> count(emp3) |> mutate(p = n / sum(n))
+wfh_rate_emp   <- with(filter(s1, emp3 == "受僱者"), mean(wfh))
+wfh_rate_self  <- with(filter(s1, emp3 == "自營老闆合夥"), mean(wfh))
+wfh_zero_out   <- with(filter(s2, wfh == 1, !is.na(hrs_out)), mean(hrs_out == 0))
+r_flex         <- cor(d[, c("wfh","c19d","leave_easy","hrs_out")], use = "pairwise")
+```
+
+## 挑戰一：工作彈性與家庭衝突的資料只涵蓋部分工作者
+
+**邏輯鏈**
+
+1. 我們最想看的是「工作彈性 → 家庭衝突」。但工作彈性（上下班時間決定權、請假離開的難易度、場外工時）和家庭衝突的四題，**是同一組題目，而且只問部分工作者**。
+2. 工作者有 `r nrow(s1)` 人，其中只有 `r nrow(s2)` 人（`r pct(nrow(s2)/nrow(s1))`）有這組資料，也就是樣本二。
+3. 下表顯示，**受僱者幾乎都有被問到，但自營者、老闆、無酬家屬大多沒有被問到**。結果樣本二有 `r pct(s2_emp_share)` 是受僱者。
+4. **所以**：凡是用到工作彈性或家庭衝突的結果，**只能推論到受僱者**，不能推論到所有工作者。
+5. **而且**：在家工作者有 `r s1_wfh_n` 人，但進入樣本二的只剩 `r s2_wfh_n` 人。拿在家工作去比家庭衝突時，在家工作組人數很少，估計不精確、檢定力低。
+
+**表 1-1：各雇主類型中，有工作彈性與衝突資料（進入樣本二）的比例。**
+
+```{r ch1-c05}
+s1 |> filter(!is.na(c05)) |>
+  group_by(c05, 雇主類型 = c05_lab) |>
+  summarise(工作者人數 = n(), 進入樣本二 = sum(in_s2), 沒有資料 = sum(!in_s2),
+            進入比例 = pct(mean(in_s2)), .groups = "drop") |>
+  select(-c05) |> kable(row.names = FALSE)
+```
+
+**表 1-2：歸併成三種就業類型後的進入比例。**
+
+```{r ch1-emp3}
+s1 |> filter(!is.na(emp3)) |>
+  group_by(就業類型 = emp3) |>
+  summarise(工作者人數 = n(), 進入樣本二 = sum(in_s2), 進入比例 = pct(mean(in_s2))) |>
+  kable(row.names = FALSE)
+```
+
+**表 1-3：樣本二的就業類型組成。**
+
+```{r ch1-s2}
+s2 |> count(就業類型 = emp3_lab) |> mutate(比例 = pct(n / sum(n))) |>
+  rename(人數 = n) |> kable(row.names = FALSE)
+```
+
+**表 1-4：在家工作者有多少人有家庭衝突資料。**
+
+```{r ch1-wfh}
+s1 |> group_by(是否在家工作 = ifelse(wfh == 1, "在家工作", "非在家工作")) |>
+  summarise(工作者人數 = n(), 有家庭衝突資料 = sum(!is.na(wfc)),
+            比例 = pct(mean(!is.na(wfc)))) |>
+  kable(row.names = FALSE)
+```
+
+## 挑戰二：資料裡「在家工作」的人大多是自己做生意，不是遠距上班族
+
+**邏輯鏈**
+
+1. 我們想研究的「彈性工作」是**公司允許員工在家工作**這種安排。
+2. 但資料裡在家工作的 `r s1_wfh_n` 人中，自營・老闆・合夥佔 `r pct(wfh_emp3$p[wfh_emp3$emp3 %in% "自營老闆合夥"])`，家屬工作者佔 `r pct(wfh_emp3$p[wfh_emp3$emp3 %in% "家屬工作者"])`，**受僱者只佔 `r pct(wfh_emp3$p[wfh_emp3$emp3 %in% "受僱者"])`**（見表 2-1、2-2）。
+3. 換個方向看：受僱者只有 `r pct(wfh_rate_emp)` 在家工作，自營・老闆・合夥則有 `r pct(wfh_rate_self)` 在家工作（表 2-3）。
+4. 自營者和受僱者本來就在很多方面不同：工時自己決定、收入結構不同、工作滿意度可能也不同。
+5. **所以**：如果直接比較「在家工作 vs. 非在家工作」，看到的差異很可能是「**自營 vs. 受僱**」的差異，而不是在家工作本身的效果。這就是投影片上說的**遺漏變數偏誤**。
+6. **對策**：(a) 迴歸中控制就業類型；(b) 只用受僱者重做一次（Table 1b、Table 2a'、Table 3 的第三欄）。如果結果在受僱者中消失，就代表原本的相關主要來自就業類型。
+
+**表 2-1：在家工作者的雇主類型組成。**
+
+```{r ch2-c05}
+s1 |> filter(wfh == 1) |>
+  count(c05, 雇主類型 = c05_lab) |>
+  mutate(比例 = pct(n / sum(n))) |>
+  select(-c05) |> rename(在家工作人數 = n) |> kable(row.names = FALSE)
+```
+
+**表 2-2：在家工作者的就業類型組成（歸併）。**
+
+```{r ch2-emp3}
+s1 |> filter(wfh == 1) |> count(就業類型 = emp3_lab) |>
+  mutate(比例 = pct(n / sum(n))) |> rename(在家工作人數 = n) |> kable(row.names = FALSE)
+```
+
+**表 2-3：各就業類型中，在家工作的比例。**
+
+```{r ch2-rate}
+s1 |> filter(!is.na(emp3)) |>
+  group_by(就業類型 = emp3) |>
+  summarise(工作者人數 = n(), 在家工作人數 = sum(wfh), 在家工作比例 = pct(mean(wfh))) |>
+  kable(row.names = FALSE)
+```
+
+## 挑戰三：不同的工作彈性指標量的是不同東西
+
+**邏輯鏈**
+
+1. 我們有四個可以代表「工作彈性」的指標：在家工作、上下班時間決定權、容易離開處理私事、在工作場所以外工作的時數。
+2. 如果它們量的是同一件事，彼此應該高度相關。但實際上相關都很低：在家工作與上下班時間決定權 `r sprintf("%.2f", r_flex["wfh","c19d"])`，上下班時間決定權與容易離開處理私事 `r sprintf("%.2f", r_flex["c19d","leave_easy"])`，在家工作與場外工時只有 `r sprintf("%.2f", r_flex["wfh","hrs_out"])`（表 3-1）。
+3. 如果「在家工作」等於「遠距工作」，在家工作者應該幾乎都有在工作場所以外工作的時數。但表 3-3 顯示，在家工作者有 `r pct(wfh_zero_out)` 的場外工時是 0，跟非在家工作者差不多。可能的原因是：在家開店、做生意的人把住處當成「工作現場」，所以場外工時填 0（這是推測）。這表示「**在家工作**」和「**遠距工作**」在這份資料裡是兩個不同的概念。
+4. **所以**：(a) 不能拿其中一個指標代表全部，也不適合合併成單一的「彈性指數」；(b) 結論可能因為用哪個指標而不同，報告時要分開呈現，並說明每個指標代表什麼。
+
+**表 3-1：工作彈性指標之間的相關係數（每一格用兩個變數都有資料的人計算）。**
+
+```{r ch3-cor}
+flex <- d |> select(在家工作 = wfh, 上下班時間決定權 = c19d,
+                    容易離開處理私事 = leave_easy, 場外工時 = hrs_out)
+rc <- Hmisc::rcorr(as.matrix(flex))
+round(rc$r, 3) |> kable()
+```
+
+**表 3-2：表 3-1 每一格的樣本數。**
+
+```{r ch3-n}
+rc$n |> kable()
+```
+
+**表 3-3：在家工作者 vs. 非在家工作者的場外工時（樣本二）。**
+
+```{r ch3-out}
+s2 |> filter(!is.na(hrs_out)) |>
+  group_by(是否在家工作 = ifelse(wfh == 1, "在家工作", "非在家工作")) |>
+  summarise(人數 = n(),
+            場外工時為0的比例 = pct(mean(hrs_out == 0)),
+            場外工時平均 = round(mean(hrs_out), 2),
+            場外工時中位數 = median(hrs_out)) |>
+  kable(row.names = FALSE)
+```
+
+**表 3-4：在家工作者 vs. 非在家工作者的上下班時間決定權（樣本二，列百分比）。**
+
+```{r ch3-c19d}
+s2 |> count(是否在家工作 = ifelse(wfh == 1, "在家工作", "非在家工作"), c19d) |>
+  group_by(是否在家工作) |> mutate(比例 = pct(n / sum(n))) |> select(-n) |>
+  pivot_wider(names_from = c19d, values_from = 比例) |>
+  rename(老闆決定 = `1`, 多少可決定 = `2`, 完全可決定 = `3`) |>
+  kable(row.names = FALSE)
+```
+
+# Table 1：在家工作者 vs. 非在家工作者的敘述統計
+
+- 連續變數報告「平均（標準差）」，檢定用 Welch t-test；二元變數報告比例，檢定用卡方檢定。
+- 類別變數（教育、就業類型、行業、地區）拆成各類別的比例逐列呈現。
+- 差異 = 在家工作 − 非在家工作；* p<.1, ** p<.05, *** p<.01。
+- 標「[X]」的是自變數、「[Y]」是依變數，其餘是控制變數。工作彈性與家庭衝突的變數只有樣本二的人有資料，所以那幾列的 N 比較小。
+
+```{r table1-fn}
+add_dummies <- function(df, var, prefix) {
+  for (lv in levels(df[[var]])) df[[paste0(prefix, "：", lv)]] <- as.integer(df[[var]] == lv)
+  df
+}
+
+desc_by <- function(df, vars, labels, group = "wfh") {
+  rows <- lapply(seq_along(vars), function(i) {
+    x <- df[[vars[i]]]; g <- df[[group]]
+    ok <- !is.na(x) & !is.na(g); x <- x[ok]; g <- g[ok]
+    bin <- all(x %in% c(0, 1))
+    m1 <- mean(x[g == 1]); m0 <- mean(x[g == 0]); ma <- mean(x)
+    if (bin) {
+      p <- tryCatch(suppressWarnings(chisq.test(table(g, x))$p.value), error = function(e) NA)
+      f <- function(m, s) sprintf("%.1f%%", 100 * m)
+      diff <- sprintf("%+.1f pp", 100 * (m1 - m0))
+    } else {
+      p <- tryCatch(t.test(x[g == 1], x[g == 0])$p.value, error = function(e) NA)
+      f <- function(m, s) sprintf("%.2f (%.2f)", m, s)
+      diff <- sprintf("%+.2f", m1 - m0)
+    }
+    stars <- ifelse(is.na(p), "", ifelse(p < .01, "***", ifelse(p < .05, "**", ifelse(p < .1, "*", ""))))
+    c(變數 = labels[i],
+      全體 = f(ma, sd(x)),
+      在家工作 = f(m1, sd(x[g == 1])),
+      非在家工作 = f(m0, sd(x[g == 0])),
+      差異 = paste0(diff, stars),
+      p值 = ifelse(is.na(p), "", sprintf("%.3f", p)),
+      `N(在家/非)` = paste0(sum(g == 1), " / ", sum(g == 0)))
+  })
+  as.data.frame(do.call(rbind, rows))
+}
+
+t1_vars <- c("c19d","leave_easy","hrs_out","any_out","hours",
+             "wfc","fwc","wfc1","wfc2","fwc3","fwc4","happy","life","jobsat","famsat",
+             "female","age","married","nchild","kid_u6","live_parent","ln_inc","health")
+t1_labels <- c(
+  "[X] 上下班時間決定權 (1–3)", "[X] 容易離開處理私事 (1–4)", "[X] 場外工時（小時/週）",
+  "[X] 有在場外工作", "[X] 每週工時",
+  "[Y] 工作→家庭衝突指數 (1–5)", "[Y] 家庭→工作衝突指數 (1–5)",
+  "[Y]  (1) 上班太累", "[Y]  (2) 工作時間太多", "[Y]  (3) 照料家裡很累", "[Y]  (4) 家事難專心",
+  "[Y] 快樂程度 (1–7)", "[Y] 生活品質 (1–7)", "[Y] 工作滿意度 (1–4)", "[Y] 家庭生活滿意度 (1–4)",
+  "女性", "年齡", "已婚", "子女數", "有6歲以下子女", "與父母同住", "ln(月收入+1)", "自評健康 (1–5)")
+
+make_t1 <- function(df) {
+  df2 <- df |> add_dummies("edu", "教育") |> add_dummies("emp3", "就業類型") |>
+    add_dummies("industry", "行業") |> add_dummies("region", "地區")
+  cat_vars <- grep("^(教育|就業類型|行業|地區)：", names(df2), value = TRUE)
+  desc_by(df2, c(t1_vars, cat_vars), c(t1_labels, cat_vars)) |> kable(row.names = FALSE)
+}
+```
+
+## Table 1a：全部工作者（樣本一）
+
+```{r table1a}
+make_t1(s1)
+```
+
+## Table 1b：只看受僱者
+
+挑戰二指出在家工作者多半是自營者，所以這張表只保留受僱者，看在家工作與非在家工作的差異是否還在。
+
+```{r table1b}
+make_t1(filter(s1, employee == 1))
+```
+
+# Table 2：相關矩陣
+
+- 使用 Pearson 相關係數，每一格用兩個變數都有資料的人計算（pairwise）。
+- 在家工作是 0/1 變數，它與其他變數的相關即點二系列相關。
+- * p<.1, ** p<.05, *** p<.01。
+
+```{r cor-fn}
+cor_star <- function(df, rows, cols, row_lab = rows, col_lab = cols) {
+  rc <- Hmisc::rcorr(as.matrix(df[, unique(c(rows, cols))]))
+  r <- rc$r[rows, cols, drop = FALSE]; p <- rc$P[rows, cols, drop = FALSE]
+  s <- ifelse(is.na(p), "", ifelse(p < .01, "***", ifelse(p < .05, "**", ifelse(p < .1, "*", ""))))
+  tab <- matrix(paste0(sprintf("%.3f", r), s), nrow = length(rows),
+                dimnames = list(row_lab, col_lab))
+  tab[outer(rows, cols, "==")] <- "1"
+  n <- rc$n[rows, cols, drop = FALSE]; dimnames(n) <- list(row_lab, col_lab)
+  list(table = tab, n = n)
+}
+
+x_vars <- c("wfh","c19d","leave_easy","hrs_out","hours")
+x_lab  <- c("在家工作","上下班時間決定權","容易離開處理私事","場外工時","每週工時")
+y_vars <- c("wfc","fwc","wfc1","wfc2","happy","life","jobsat","famsat")
+y_lab  <- c("工作→家庭衝突","家庭→工作衝突","(1)上班太累","(2)工作時間太多",
+            "快樂","生活品質","工作滿意","家庭滿意")
+c_vars <- c("female","age","married","nchild","kid_u6","live_parent","employee","ln_inc","health")
+c_lab  <- c("女性","年齡","已婚","子女數","有6歲以下子女","與父母同住","受僱者","ln月收入","自評健康")
+```
+
+## Table 2a：工作彈性 × 家庭衝突、幸福感（核心）
+
+**怎麼讀**：前四欄是家庭衝突，係數**為負**代表彈性越高、衝突越少；後四欄是幸福感，係數**為正**代表彈性越高、越幸福。
+
+**Table 2a：全部工作者。**
+
+```{r table2a}
+t2a <- cor_star(d, x_vars, y_vars, x_lab, y_lab)
+kable(t2a$table)
+```
+
+**Table 2a 每一格的樣本數。**
+
+```{r table2a-n}
+kable(t2a$n)
+```
+
+**Table 2a'：只看受僱者**（對應挑戰二）。可以和 Table 2a 比較，看在家工作的相關在受僱者中是否還在。
+
+```{r table2a-emp}
+kable(cor_star(filter(d, employee == 1), x_vars, y_vars, x_lab, y_lab)$table)
+```
+
+## Table 2b：家庭衝突與幸福感之間的關係
+
+**怎麼讀**：衝突與幸福感之間預期為負相關。
+
+**Table 2b：依變數之間的相關係數。**
+
+```{r table2b}
+kable(cor_star(d, y_vars, y_vars, y_lab, y_lab)$table)
+```
+
+**Table 2b'：工作→家庭衝突指數與各幸福感指標的相關，分成在家工作者與非在家工作者。** 括號內為樣本數。
+
+```{r table2b-group}
+grp_cor <- function(df) {
+  sapply(c("happy","life","jobsat","famsat"), function(y) {
+    ok <- !is.na(df$wfc) & !is.na(df[[y]])
+    ct <- cor.test(df$wfc[ok], df[[y]][ok])
+    s <- ifelse(ct$p.value < .01, "***", ifelse(ct$p.value < .05, "**", ifelse(ct$p.value < .1, "*", "")))
+    paste0(sprintf("%.3f", ct$estimate), s, " (N=", sum(ok), ")")
+  })
+}
+rbind(在家工作 = grp_cor(filter(s1, wfh == 1)),
+      非在家工作 = grp_cor(filter(s1, wfh == 0))) |>
+  `colnames<-`(c("快樂","生活品質","工作滿意","家庭滿意")) |> kable()
+```
+
+## Table 2c：控制變數 × 工作彈性、家庭衝突、幸福感
+
+**怎麼讀**：如果某個控制變數**同時**和工作彈性、以及家庭衝突或幸福感都顯著相關，它就是潛在的混淆因子，迴歸時一定要放進去。例如「受僱者」和「在家工作」的相關很強（挑戰二）。
+
+```{r table2c}
+kable(cor_star(d, c_vars, c(x_vars, y_vars), c_lab, c(x_lab, y_lab))$table)
+```
+
+# Table 3–4：初步 OLS（不加控制 vs. 加控制）
+
+- **控制變數**：女性、年齡、年齡平方、已婚、子女數、有 6 歲以下子女、與父母同住、ln 月收入、自評健康，以及教育、就業類型、行業、地區的固定效應。**目前沒有控制每週工時**，因為投影片把它列為自變數。
+- **同一個樣本**：為了公平比較，「不加控制」和「加控制」用同一群人，也就是所有控制變數都有資料的工作者。行業或月收入缺失的人會被排除，所以樣本比樣本一小。
+- 括號內是異質變異穩健標準誤；* p<.1, ** p<.05, *** p<.01。
+- **這仍是相關，不是因果**：只是看在控制可觀察的特徵後，工作彈性與結果變數的關聯還在不在。
+
+```{r reg-setup}
+ctrl   <- "female + age + I(age^2) + married + nchild + kid_u6 + live_parent + ln_inc + health"
+fe_all <- "edu + emp3 + industry + region"
+fe_emp <- "edu + industry + region"   # 只看受僱者時，就業類型不用再控制
+
+reg_df <- s1 |>
+  filter(if_all(c(female, age, married, nchild, kid_u6, live_parent, ln_inc, health,
+                  edu, emp3, industry, region), ~ !is.na(.x)))
+
+dict <- c(wfh = "在家工作", c19d = "上下班時間決定權", leave_easy = "容易離開處理私事",
+          hrs_out = "場外工時", wfc = "工作→家庭衝突", fwc = "家庭→工作衝突", happy = "快樂",
+          life = "生活品質", jobsat = "工作滿意", famsat = "家庭滿意",
+          edu = "教育", emp3 = "就業類型", industry = "行業", region = "地區")
+sig <- c("***" = 0.01, "**" = 0.05, "*" = 0.1)
+
+t3_tab <- function(y) {
+  df <- reg_df |> filter(!is.na(.data[[y]]))
+  m1 <- feols(as.formula(paste(y, "~ wfh")), data = df, vcov = "hetero")
+  m2 <- feols(as.formula(paste(y, "~ wfh +", ctrl, "|", fe_all)), data = df, vcov = "hetero")
+  m3 <- feols(as.formula(paste(y, "~ wfh +", ctrl, "|", fe_emp)),
+              data = filter(df, employee == 1), vcov = "hetero")
+  etable(m1, m2, m3, keep = "^在家工作$", dict = dict, fitstat = ~ n + r2,
+         signif.code = sig, headers = c("不加控制", "加控制", "加控制＋只看受僱者")) |> kable()
+}
+```
+
+**迴歸可用樣本人數。**
+
+```{r reg-n}
+data.frame(樣本 = c("樣本一：工作者", "其中控制變數都有資料者"),
+           人數 = c(nrow(s1), nrow(reg_df))) |> kable(row.names = FALSE)
+```
+
+## Table 3：各結果變數對「在家工作」
+
+每張表有三欄：(1) 不加控制；(2) 加控制；(3) 加控制，而且只看受僱者。**比較 (1) 和 (2)**：係數如果在加入控制（特別是就業類型）後明顯縮小，就代表原本的相關有一部分來自挑戰二的混淆。
+
+**Table 3-1：工作→家庭衝突指數**（只有樣本二的人有資料）
+
+```{r t3-wfc}
+t3_tab("wfc")
+```
+
+**Table 3-2：家庭→工作衝突指數**（只有樣本二的人有資料）
+
+```{r t3-fwc}
+t3_tab("fwc")
+```
+
+**Table 3-3：快樂程度**
+
+```{r t3-happy}
+t3_tab("happy")
+```
+
+**Table 3-4：過去一年生活品質**
+
+```{r t3-life}
+t3_tab("life")
+```
+
+**Table 3-5：工作滿意度**
+
+```{r t3-jobsat}
+t3_tab("jobsat")
+```
+
+**Table 3-6：家庭生活滿意度**
+
+```{r t3-famsat}
+t3_tab("famsat")
+```
+
+## Table 4：各結果變數對三個工作彈性指標（樣本二）
+
+三個彈性指標（上下班時間決定權、容易離開處理私事、場外工時）同時放進迴歸。每個結果變數兩欄：不加控制、加控制。
+
+```{r table4}
+ys4 <- c("wfc","fwc","happy","life","jobsat","famsat")
+m4 <- lapply(ys4, function(y) {
+  df <- reg_df |> filter(in_s2, !is.na(.data[[y]]), !is.na(c19d), !is.na(leave_easy), !is.na(hrs_out))
+  list(
+    feols(as.formula(paste(y, "~ c19d + leave_easy + hrs_out")), data = df, vcov = "hetero"),
+    feols(as.formula(paste(y, "~ c19d + leave_easy + hrs_out +", ctrl, "|", fe_all)), data = df, vcov = "hetero"))
+})
+etable(unlist(m4, recursive = FALSE),
+       keep = c("^上下班時間決定權$","^容易離開處理私事$","^場外工時$"),
+       dict = dict, fitstat = ~ n + r2, signif.code = sig,
+       headers = rep(c("不加控制","加控制"), length(ys4))) |> kable()
+```
+
+# 輸出投影片用的 LaTeX 表格
+
+這一節把投影片要用的表格寫成 `slide_tables.tex`，每張表是一個 beamer frame，可以直接貼進簡報（`\key{}` 沿用簡報 preamble 的定義）。所有數字都由下面的程式從資料算出，不是手打的。
+
+| Frame | 內容 | 代表的意義 |
+|---|---|---|
+| 1 | 樣本一、樣本二的人數 | 幸福感的分析用樣本一；工作彈性與家庭衝突的分析只能用樣本二 |
+| 2 | 自變數的回答分布 | 在家工作只有約 6%；約一半的人上下班時間由老闆決定 |
+| 3 | 家庭衝突四題的分布 | 「工作干擾家庭」比「家庭干擾工作」更常發生 |
+| 4 | 幸福感的分布 | 多數人回答偏正向（快樂 5–7 分、滿意） |
+| 5 | 挑戰一：分類規則與進入樣本二的比例 | 受僱者幾乎都有衝突資料，自營者大多沒有 → 衝突結果只能推論到受僱者 |
+| 6 | 挑戰二：各就業類型的在家工作比例 | 在家工作者多半是自營者；但自營者中多數仍然不在家工作 |
+| 7 | 挑戰三：彈性指標相關係數 | 指標間相關低，量的是不同東西，要分開呈現 |
+| 8–9 | 在家工作 vs. 非在家工作的敘述統計 | X、Y 全列；控制變數只列兩組差異達 p < .1 者 |
+
+```{r latex-helpers}
+pctx  <- function(x) sprintf("%.1f\\%%", 100 * x)
+fn    <- function(x) formatC(x, format = "d", big.mark = ",")
+f2    <- function(x) sprintf("%.2f", x)
+# \rlap 讓星號寬度為 0：數字照常靠右對齊，星號凸出到欄位右側空白，不會把數字往左推
+stars <- function(p) ifelse(is.na(p), "", ifelse(p < .01, "\\rlap{$^{***}$}",
+                     ifelse(p < .05, "\\rlap{$^{**}$}", ifelse(p < .1, "\\rlap{$^{*}$}", ""))))
+row   <- function(v) paste0(paste(v, collapse = " & "), " \\\\\n")
+frame <- function(title, ...) paste0("\\begin{frame}{", title, "}\n", ..., "\\end{frame}\n\n")
+indent <- function(x) paste0("\\hspace{0.8em}", x)
+
+emp_groups <- list(
+  "Employee" = c(`3` = "Private employer", `4` = "Public enterprise",
+                 `6` = "Government", `7` = "Non-profit"),
+  "Self-employed / employer / partner" = c(`1` = "Own-account, no employees",
+                 `2` = "Employer, with employees", `9` = "Partner, no employees"),
+  "Family worker" = c(`5` = "Family business, paid", `8` = "Family business, unpaid"))
+```
+
+```{r latex-f1-sample}
+s_wfh <- function(df) sprintf("%s (%s)", fn(sum(df$wfh)), pctx(mean(df$wfh)))
+fr1 <- frame("Analysis Samples",
+  "\\small\n\\centering\n\\begin{tabular}{p{4.3cm}rrp{3.3cm}}\n\\hline\n",
+  row(c("\\textbf{Sample}", "\\textbf{N}", "\\textbf{WFH}", "\\textbf{Used for}")), "\\hline\n",
+  row(c("All respondents", fn(nrow(d)), "--", "--")),
+  row(c("\\key{Sample 1}: workers", fn(nrow(s1)), s_wfh(s1), "WFH $\\rightarrow$ well-being")),
+  row(c("\\key{Sample 2}: workers with flexibility \\& conflict data", fn(nrow(s2)), s_wfh(s2),
+        "Flexibility $\\rightarrow$ conflict, well-being")),
+  "\\hline\n\\end{tabular}\n\n\\vspace{0.6em}\n\\raggedright\\footnotesize\n",
+  "\\key{Sample 1}: currently working and answered the commute question (so WFH status is known).\\\\[0.3em]\n",
+  "\\key{Sample 2}: Sample 1 members who were also asked the job-flexibility and work--family conflict questions",
+  " (decide working hours, leave work for family, hours outside workplace, 4 conflict items).\n")
+```
+
+```{r latex-f2-x}
+dist_block <- function(name, x, cats, labels) {
+  x <- x[!is.na(x)]
+  out <- ""
+  for (i in seq_along(cats)) {
+    out <- paste0(out, row(c(if (i == 1) sprintf("%s (N=%s)", name, fn(length(x))) else "",
+                              labels[i], pctx(mean(x == cats[i])))))
+  }
+  paste0(out, "\\hline\n")
+}
+c19e_raw <- clean(raw$c19e)[d$in_s2]
+fr2 <- frame("Distribution of Independent Variables",
+  "\\scriptsize\n\\centering\n\\begin{tabular}{p{4.2cm}p{4.2cm}r}\n\\hline\n",
+  row(c("\\textbf{Variable}", "\\textbf{Response}", "\\textbf{\\%}")), "\\hline\n",
+  dist_block("\\key{Work at home}", s1$wfh, c(1, 0), c("Yes (works at home)", "No (commutes)")),
+  dist_block("\\key{Decide working hours}", s2$c19d, 1:3,
+             c("Boss decides, cannot change", "Can partly decide", "Can fully decide")),
+  dist_block("\\key{Leave 1--2 hrs for family}", c19e_raw, 1:4,
+             c("Not difficult at all", "Not very difficult", "Somewhat difficult", "Very difficult")),
+  row(c(sprintf("Hours outside workplace (N=%s)", fn(sum(!is.na(s2$hrs_out)))),
+        "$>$ 0 hours", pctx(mean(s2$any_out, na.rm = TRUE)))),
+  row(c("", "Mean (SD), hours/week",
+        sprintf("%s (%s)", f2(mean(s2$hrs_out, na.rm = TRUE)), f2(sd(s2$hrs_out, na.rm = TRUE))))),
+  "\\hline\n",
+  row(c(sprintf("Weekly working hours (N=%s)", fn(sum(!is.na(s1$hours)))), "Mean (SD)",
+        sprintf("%s (%s)", f2(mean(s1$hours, na.rm = TRUE)), f2(sd(s1$hours, na.rm = TRUE))))),
+  "\\hline\n\\end{tabular}\n\n\\vspace{0.4em}\n\\raggedright\\tiny\n",
+  "Work at home and weekly hours: Sample 1. Other items: Sample 2.\n")
+```
+
+```{r latex-f3-conflict}
+lik_rows <- function(df_vars, labels, k) {
+  out <- ""
+  for (i in seq_along(df_vars)) {
+    x <- s2[[df_vars[i]]]; x <- x[!is.na(x)]
+    out <- paste0(out, row(c(labels[i], sapply(1:k, function(j) pctx(mean(x == j))),
+                              f2(mean(x)), fn(length(x)))))
+  }
+  out
+}
+fr3 <- frame("Distribution of Work--Family Conflict",
+  "\\scriptsize\n\\centering\n\\setlength{\\tabcolsep}{2.5pt}\n\\begin{tabular}{lrrrrrrr}\n\\hline\n",
+  row(c("\\textbf{How often (past 3 months)}", "Never", "Rarely", "Sometimes", "Often",
+        "Always", "Mean", "N")), "\\hline\n",
+  "\\multicolumn{8}{l}{\\key{Work $\\rightarrow$ family}} \\\\\n",
+  lik_rows(c("wfc1", "wfc2"),
+           c(indent("(i) Too tired for home care"),
+             indent("(ii) Too little time for family")), 5),
+  "\\multicolumn{8}{l}{\\key{Family $\\rightarrow$ work}} \\\\\n",
+  lik_rows(c("fwc3", "fwc4"),
+           c(indent("(iii) Tired at work from family care"),
+             indent("(iv) Hard to focus due to family")), 5),
+  "\\hline\n\\end{tabular}\n\n\\vspace{0.6em}\n\\raggedright\\footnotesize\n",
+  "Scale 1 (never) -- 5 (always); higher = more conflict. Sample 2. ",
+  "Work-to-family conflict is more common than family-to-work conflict.\n")
+```
+
+```{r latex-f4-wellbeing}
+raw_rows <- function(v, label, k, df = s1) {
+  x <- clean(raw[[v]])[d$in_s1]; x <- x[!is.na(x)]
+  row(c(label, sapply(1:k, function(j) pctx(mean(x == j))), fn(length(x))))
+}
+fr4 <- frame("Distribution of Well-Being",
+  "\\scriptsize\n\\centering\n\\setlength{\\tabcolsep}{3pt}\n",
+  "\\begin{tabular}{lrrrrrrrrr}\n\\hline\n",
+  row(c("\\textbf{1 (worst) -- 7 (best)}", 1:7, "Mean", "N")), "\\hline\n",
+  row(c("Happiness", sapply(1:7, function(j) pctx(mean(s1$happy == j, na.rm = TRUE))),
+        f2(mean(s1$happy, na.rm = TRUE)), fn(sum(!is.na(s1$happy))))),
+  row(c("Quality of life (past year)", sapply(1:7, function(j) pctx(mean(s1$life == j, na.rm = TRUE))),
+        f2(mean(s1$life, na.rm = TRUE)), fn(sum(!is.na(s1$life))))),
+  "\\hline\n\\end{tabular}\n\n\\vspace{0.8em}\n",
+  "\\begin{tabular}{lrrrrr}\n\\hline\n",
+  row(c("", "Very sat.", "Fairly sat.", "Not very sat.", "Very dissat.", "N")),
+  "\\hline\n",
+  raw_rows("c03", "Job satisfaction", 4),
+  raw_rows("f17", "Family-life satisfaction", 4),
+  "\\hline\n\\end{tabular}\n\n\\vspace{0.6em}\n\\raggedright\\footnotesize\n",
+  "Sample 1. Satisfaction items are reverse coded in the analysis (higher = more satisfied).\n")
+```
+
+```{r latex-f5-ch1}
+grp_table <- function(cols_fun, header, colspec, total_fun = NULL) {
+  out <- paste0("\\begin{tabular}{", colspec, "}\n\\hline\n", row(header), "\\hline\n")
+  ncol <- length(header)
+  for (g in names(emp_groups)) {
+    codes <- as.numeric(names(emp_groups[[g]]))
+    out <- paste0(out, "\\multicolumn{", ncol, "}{l}{\\key{", g, "}} \\\\\n")
+    for (k in seq_along(codes))
+      out <- paste0(out, row(c(indent(emp_groups[[g]][k]), cols_fun(filter(s1, c05 == codes[k])))))
+    out <- paste0(out, "\\cline{2-", ncol, "}\n")   # 小計上方的短線，只畫數字欄
+    out <- paste0(out, row(c(indent("\\textit{Subtotal}"),
+                             paste0("\\textit{", cols_fun(filter(s1, c05 %in% codes)), "}"))))
+  }
+  if (!is.null(total_fun)) out <- paste0(out, "\\hline\n", total_fun())
+  paste0(out, "\\hline\n\\end{tabular}\n")
+}
+# 第三欄：這一類有多少比例進入樣本二；最後一欄：這一類佔整個樣本二的比例
+ch1_cols <- function(df) c(fn(nrow(df)), fn(sum(df$in_s2)), pctx(mean(df$in_s2)),
+                           pctx(sum(df$in_s2) / nrow(s2)))
+fr5 <- frame("Appendix - Challenge 1: Who Answered the Flexibility \\& Conflict Items?",
+  "\\scriptsize\n\\centering\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{0.92}\n",
+  grp_table(ch1_cols, c("\\textbf{Employer type}", "\\textbf{Workers}", "\\textbf{In Sample 2}",
+                        "\\textbf{\\% of type in S2}", "\\textbf{\\% of Sample 2}"), "lrrrr",
+            function() row(c("All workers (Sample 1)", ch1_cols(s1)))),
+  "\n\\vspace{0.4em}\n\\raggedright\\tiny\n",
+  "Classification uses ``For whom do you work?''. Totals include ", fn(sum(is.na(s1$emp3))),
+  " workers with other or missing employer type (", fn(sum(is.na(s2$emp3))), " of them in Sample 2).\\\\\n",
+  "\\footnotesize\\key{Implication:} Sample 2 is ", pctx(sum(s2$employee == 1, na.rm = TRUE) / nrow(s2)),
+  " employees $\\rightarrow$ conflict results generalize only to employees.\n")
+```
+
+```{r latex-f6-ch2}
+n_wfh <- sum(s1$wfh)
+n_wfh_s2 <- sum(s2$wfh)
+# 最後一欄：這一類在家工作者中有多少人在樣本二，以及佔樣本二全部在家工作者（n_wfh_s2 人）的比例
+ch2_cols <- function(df) {
+  k <- sum(df$wfh == 1 & df$in_s2)
+  c(fn(nrow(df)), fn(sum(df$wfh)), pctx(mean(df$wfh)), sprintf("%s (%s)", fn(k), pctx(k / n_wfh_s2)))
+}
+self <- filter(s1, emp3 == "自營老闆合夥")
+emp_wfh_s2 <- sum(s2$wfh == 1 & s2$emp3 %in% "受僱者")
+fr6 <- frame("Appendix - Prob(1): Who Works at Home?",
+  "\\scriptsize\n\\centering\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{0.92}\n",
+  grp_table(ch2_cols, c("\\textbf{Employer type}", "\\textbf{Workers}", "\\textbf{WFH}",
+                        "\\textbf{\\% WFH in type}", "\\textbf{WFH in Sample 2 (\\%)}"), "lrrrr",
+            function() row(c("All workers (Sample 1)", ch2_cols(s1)))),
+  "\n\\vspace{0.4em}\n\\raggedright\\scriptsize\n",
+  "Last column: n in Sample 2 (\\% of the ", fn(n_wfh_s2), " WFH workers in Sample 2).\\\\\n",
+  "\\key{Most WFH workers are self-employed or family workers}: employees are only ",
+  pctx(sum(s1$wfh[s1$emp3 %in% "受僱者"]) / n_wfh), " of all WFH\\\\\n(",
+  pctx(emp_wfh_s2 / n_wfh_s2), " in Sample 2, since most self-employed WFH lack conflict data).\\\\\n",
+  "But most self-employed still commute: only ", pctx(mean(self$wfh)), " of them work at home (",
+  pctx(1 - mean(self$wfh)), " do not).\\\\\n",
+  "$\\Rightarrow$ WFH vs.\\ non-WFH partly compares self-employed vs.\\ employees (omitted variable).\n")
+```
+
+```{r latex-f7-ch3}
+fx <- c("wfh", "c19d", "leave_easy", "hrs_out")
+fx_lab <- c("(1) Work at home", "(2) Decide working hours", "(3) Easy to leave for family",
+            "(4) Hours outside workplace")
+rc3 <- Hmisc::rcorr(as.matrix(d[, fx]))
+cor_rows <- ""
+for (i in seq_along(fx)) {
+  cells <- sapply(seq_along(fx), function(j) {
+    if (j > i) "" else if (j == i) "1" else paste0(sprintf("%.2f", rc3$r[i, j]), stars(rc3$P[i, j]))
+  })
+  cor_rows <- paste0(cor_rows, row(c(fx_lab[i], cells)))
+}
+zero_out <- s2 |> filter(!is.na(hrs_out)) |> group_by(wfh) |> summarise(z = mean(hrs_out == 0))
+full_dec <- s2 |> group_by(wfh) |> summarise(boss = mean(c19d == 1), full = mean(c19d == 3))
+fr7 <- frame("Challenge 3: Flexibility Measures Capture Different Things",
+  "\\scriptsize\n\\centering\n\\begin{tabular}{lr@{\\hspace{16pt}}r@{\\hspace{16pt}}r@{\\hspace{16pt}}r}\n\\hline\n",
+  row(c("", "(1)", "(2)", "(3)", "(4)")), "\\hline\n", cor_rows,
+  "\\hline\n\\end{tabular}\n\n\\vspace{0.3em}\n{\\tiny Pearson correlations, pairwise N = ",
+  fn(min(rc3$n[fx, fx])), "--", fn(max(rc3$n[fx, fx][upper.tri(rc3$n[fx, fx])])),
+  ". (3) = reverse-coded difficulty of leaving work 1--2 hours. $^{*}$ p$<$.1, $^{**}$ p$<$.05, $^{***}$ p$<$.01.}\n\n",
+  "\\vspace{0.6em}\n\\begin{tabular}{lrr}\n\\hline\n",
+  row(c("", "\\textbf{WFH}", "\\textbf{Non-WFH}")), "\\hline\n",
+  row(c("Boss decides working hours", pctx(full_dec$boss[full_dec$wfh == 1]), pctx(full_dec$boss[full_dec$wfh == 0]))),
+  row(c("Fully decides working hours", pctx(full_dec$full[full_dec$wfh == 1]), pctx(full_dec$full[full_dec$wfh == 0]))),
+  row(c("Zero hours outside workplace", pctx(zero_out$z[zero_out$wfh == 1]), pctx(zero_out$z[zero_out$wfh == 0]))),
+  "\\hline\n\\end{tabular}\n\n\\vspace{0.4em}\n\\raggedright\\footnotesize\n",
+  "\\key{Low correlations} $\\rightarrow$ do not combine into one index; report each measure separately. ",
+  "Most WFH workers report zero hours outside the workplace: home $\\neq$ remote work.\n")
+```
+
+```{r latex-f89-desc}
+desc_row <- function(x, g, label) {
+  ok <- !is.na(x) & !is.na(g); x <- x[ok]; g <- g[ok]
+  bin <- all(x %in% c(0, 1))
+  m1 <- mean(x[g == 1]); m0 <- mean(x[g == 0])
+  p <- if (bin) tryCatch(suppressWarnings(chisq.test(table(g, x))$p.value), error = function(e) NA)
+       else tryCatch(t.test(x[g == 1], x[g == 0])$p.value, error = function(e) NA)
+  if (bin) { a <- pctx(m1); b <- pctx(m0); dd <- sprintf("%+.1f pp", 100 * (m1 - m0)) }
+  else     { a <- f2(m1);   b <- f2(m0);   dd <- sprintf("%+.2f", m1 - m0) }
+  list(p = p, tex = row(c(label, a, b, paste0(dd, stars(p)),
+                          paste0(fn(sum(g == 1)), " / ", fn(sum(g == 0))))))
+}
+
+xy_spec <- list(
+  "\\key{Independent variables}" = c(
+    c19d = "Decide working hours (1--3)", leave_easy = "Easy to leave for family (1--4)",
+    hrs_out = "Hours outside workplace", hours = "Weekly working hours"),
+  "\\key{Family conflict} (1--5)" = c(
+    wfc = "Work$\\rightarrow$family index", wfc1 = "(i) Too tired after work",
+    wfc2 = "(ii) Too much time at work", fwc = "Family$\\rightarrow$work index"),
+  "\\key{Well-being}" = c(
+    happy = "Happiness (1--7)", life = "Quality of life (1--7)",
+    jobsat = "Job satisfaction (1--4)", famsat = "Family-life satisfaction (1--4)"))
+
+s1d <- s1 |> add_dummies("edu", "edu") |> add_dummies("emp3", "emp") |>
+  add_dummies("industry", "ind") |> add_dummies("region", "reg")
+ctrl_spec <- c(
+  female = "Female", age = "Age", married = "Married", nchild = "Number of children",
+  kid_u6 = "Child under 6", live_parent = "Lives with parents", ln_inc = "Log monthly income",
+  health = "Self-rated health (1--5)",
+  `emp：受僱者` = "Employee", `emp：自營老闆合夥` = "Self-employed / employer / partner",
+  `emp：家屬工作者` = "Family worker",
+  `edu：國中以下` = "Edu: junior high or below", `edu：高中職` = "Edu: senior high / vocational",
+  `edu：專科大學` = "Edu: college / university", `edu：研究所` = "Edu: graduate",
+  `ind：農林漁牧` = "Ind: agriculture", `ind：製造營造礦業水電` = "Ind: manufacturing, construction",
+  `ind：批發零售運輸餐飲` = "Ind: trade, transport, food", `ind：資通金融專業` = "Ind: ICT, finance, professional",
+  `ind：公行教育醫療` = "Ind: public admin, edu., health", `ind：其他服務` = "Ind: other services",
+  `reg：北部` = "Region: North", `reg：中部` = "Region: Central", `reg：南部` = "Region: South",
+  `reg：東部` = "Region: East", `reg：離島` = "Region: Islands")
+
+desc_head <- paste0("\\scriptsize\n\\centering\n\\setlength{\\tabcolsep}{4pt}\n\\renewcommand{\\arraystretch}{0.92}\n\\begin{tabular}{lrrr@{\\hspace{16pt}}r}\n\\hline\n",
+  row(c("", "\\textbf{WFH}", "\\textbf{Non-WFH}", "\\textbf{Diff.}", "\\textbf{N (WFH / non)}")), "\\hline\n")
+desc_foot <- paste0("\\hline\n\\end{tabular}\n\n\\vspace{0.4em}\n\\raggedright\\tiny\n",
+  "Means (\\% for binary variables). Diff.\\ = WFH $-$ non-WFH; Welch t-test (continuous) or $\\chi^2$ test (binary). ",
+  "$^{*}$ p$<$.1, $^{**}$ p$<$.05, $^{***}$ p$<$.01. Sample 1 (flexibility and conflict items: Sample 2).\n")
+
+body8 <- ""
+for (g in names(xy_spec)) {
+  body8 <- paste0(body8, "\\multicolumn{5}{l}{", g, "} \\\\\n")
+  for (v in names(xy_spec[[g]])) body8 <- paste0(body8, desc_row(s1d[[v]], s1d$wfh, indent(xy_spec[[g]][[v]]))$tex)
+}
+fr8 <- frame("Descriptive Statistics by Work at Home: X and Y", desc_head, body8, desc_foot)
+
+ctrl_res <- lapply(names(ctrl_spec), function(v) desc_row(s1d[[v]], s1d$wfh, ctrl_spec[[v]]))
+keep <- sapply(ctrl_res, function(r) !is.na(r$p) && r$p < .1)
+fr9 <- frame("Descriptive Statistics by Work at Home: Controls",
+  desc_head, paste0(sapply(ctrl_res[keep], `[[`, "tex"), collapse = ""),
+  sub("Sample 1 \\(flexibility and conflict items: Sample 2\\)\\.",
+      paste0("Sample 1. Showing controls with p $<$ .1 (", sum(keep), " of ", length(keep), "); not significant: ",
+             paste(gsub("Edu: |Ind: |Region: ", "", unname(ctrl_spec[!keep])), collapse = ", "), "."),
+      desc_foot))
+```
+
+```{r latex-write}
+writeLines(c("% Auto-generated by PSFD2024_descriptive.Rmd -- do not edit by hand; re-knit to update.",
+             "% Requires \\key{} from the deck preamble.", "",
+             fr1, fr2, fr3, fr4, fr5, fr6, fr7, fr8, fr9), "slide_tables.tex")
+cat("寫出 slide_tables.tex；控制變數保留", sum(keep), "個，省略：",
+    paste(names(ctrl_spec)[!keep], collapse = "、"), "\n")
+```
+
+
+# 讀表重點
+
+1. **方向**：Table 2a 中，工作彈性與家庭衝突的符號若為負、與幸福感的符號若為正，就支持「彈性 → 衝突少、幸福感高」的假說方向。
+2. **不同指標要分開看**（挑戰三）：在家工作、上下班時間決定權、容易離開處理私事，三者的結果可能不同。
+3. **混淆**（挑戰二）：比較 Table 3 的三欄。如果係數在加入就業類型後、或只看受僱者時明顯變小，代表原本的相關主要來自自營 vs. 受僱的差異。
+4. **限制**（挑戰一）：只有 2024 一年，無法做固定效應；有家庭衝突資料的在家工作者只有 `r s2_wfh_n` 人，檢定力有限；家庭衝突的結果只能推論到受僱者。
+
+```{r session}
+sessionInfo()
+```

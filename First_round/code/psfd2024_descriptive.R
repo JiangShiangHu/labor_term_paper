@@ -52,11 +52,11 @@ PROJECT_DIR <- tryCatch({
   } else getwd()
 }, error = function(e) getwd())
 
-# 資料檔位置（相對於 PROJECT_DIR）
-DATA_PATH <- file.path(PROJECT_DIR, "data", "2024_data", "psfd_rr2024_v202603_spss.sav")
+# 資料檔位置（本檔在 First_round/code/，資料在專案根目錄的 data/）
+DATA_PATH <- file.path(PROJECT_DIR, "..", "..", "data", "2024_data", "psfd_rr2024_v202603_spss.sav")
 
-# 輸出資料夾（相對於 PROJECT_DIR），不存在會自動建立
-OUT_DIR <- file.path(PROJECT_DIR, "output")
+# 輸出資料夾（First_round/output/），不存在會自動建立
+OUT_DIR <- file.path(PROJECT_DIR, "..", "output")
 
 # 是否把表格存成 CSV（FALSE 就只印在 console）
 SAVE_OUTPUT <- TRUE

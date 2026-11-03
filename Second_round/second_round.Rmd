@@ -1,0 +1,593 @@
+---
+title: "第二輪分析：調整 PSM、基礎 OLS、就業類型比較（PSFD 2024）"
+author: "Group 3: EKI"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    df_print: kable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.path = "table/knit-")
+library(haven)
+library(dplyr)
+library(tidyr)
+library(fixest)
+library(knitr)
+
+OUT <- "table"     # 這一輪所有的表（CSV）和圖（PNG）都放這裡
+dir.create(OUT, showWarnings = FALSE)
+```
+
+# 這一輪在做什麼
+
+根據老師與小組的討論，這一輪做三件**只用 2024 資料就能做**的事。Fixed effects 需要其他年份的資料，不在這份檔案裡。
+
+1. **重跑 PSM**：配對變數改成性別、年齡（含平方）、教育、居住地區，並和第一輪比較。
+2. **跑基礎 OLS**：不放工作變數（避免 bad control），另外用一張 appendix 表看放進去會怎樣。
+3. **Appendix：就業類型比較**：因為在家工作者多半是自營者，所以分組比較受僱者與自營者。
+
+所有結果仍是**相關，不是因果**；所有比例都是**未加權**。圖和表都存到 `Second_round/table/`。
+
+```{r helpers}
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+stars <- function(p) ifelse(is.na(p), "", ifelse(p < .01, "***", ifelse(p < .05, "**", ifelse(p < .1, "*", ""))))
+est_txt <- function(b, p) paste0(sprintf("%+.3f", b), stars(p))
+
+# 存成 CSV（開頭加 BOM，Excel 打開中文才不會亂碼）並印出表格
+save_tab <- function(df, name) {
+  con <- file(file.path(OUT, paste0(name, ".csv")), open = "wb")
+  writeBin(as.raw(c(0xEF, 0xBB, 0xBF)), con)
+  close(con)
+  write.table(df, file.path(OUT, paste0(name, ".csv")), append = TRUE, sep = ",",
+              row.names = FALSE, fileEncoding = "UTF-8", qmethod = "double")
+  kable(df, row.names = FALSE)
+}
+
+save_plot <- function(name, width, height, draw) {
+  png(file.path(OUT, paste0(name, ".png")), width = width, height = height, units = "in", res = 200)
+  draw(); dev.off()
+  invisible()
+}
+col_t <- "#eb6834"; col_c <- "#2a78d6"   # 在家工作／通勤（也用於 PSM／OLS 兩種估計）
+```
+
+# 資料與變數
+
+資料讀取與變數定義都和第一輪相同（見 `First_round/code/psfd2024_descriptive.R`）。
+
+```{r load}
+raw <- read_sav("../data/2024_data/psfd_rr2024_v202603_spss.sav")
+clean <- function(x) { x <- as.numeric(x); x[x < 0] <- NA; x }
+
+by_mat <- sapply(paste0("g08z01c", 1:6), function(v) {
+  x <- clean(raw[[v]]); x[x > 113] <- NA; x
+})
+max_by <- apply(by_mat, 1, function(r) if (all(is.na(r))) NA else max(r, na.rm = TRUE))
+
+region_of <- function(z) case_when(
+  z %in% c(209:212, 880:896)                    ~ "離島",
+  z >= 100 & z <= 349                           ~ "北部",
+  (z >= 350 & z <= 559) | (z >= 630 & z <= 655) ~ "中部",
+  (z >= 600 & z <= 625) | (z >= 700 & z <= 947) ~ "南部",
+  z >= 950 & z <= 983                           ~ "東部",
+  TRUE ~ NA_character_)
+
+industry_of <- function(z) case_when(
+  z >= 1  & z <= 3  ~ "農林漁牧",
+  z >= 5  & z <= 43 ~ "製造營造礦業水電",
+  z >= 45 & z <= 56 ~ "批發零售運輸餐飲",
+  z >= 58 & z <= 76 ~ "資通金融專業",
+  z >= 83 & z <= 88 ~ "公行教育醫療",
+  (z >= 77 & z <= 82) | (z >= 90 & z <= 96) ~ "其他服務",
+  TRUE ~ NA_character_)
+
+commute <- clean(raw$c14z01r1)
+
+d <- tibble(
+  id     = as.numeric(raw$x01),
+  wfh    = ifelse(is.na(commute), NA, as.integer(commute == 1)),
+  c19d   = clean(raw$c19d),
+  hours  = clean(raw$c19br1),
+  wfc1 = clean(raw$c19i01), wfc2 = clean(raw$c19i02),
+  fwc3 = clean(raw$c19i03), fwc4 = clean(raw$c19i04),
+  happy  = clean(raw$a06),
+  life   = clean(raw$a09),
+  jobsat = 5 - clean(raw$c03),
+  famsat = 5 - clean(raw$f17),
+  female = as.integer(clean(raw$a01) == 2),
+  age    = 113 - clean(raw$a02z01),
+  b01    = clean(raw$b01),
+  married = as.integer(clean(raw$d02b) == 2),
+  nchild = clean(raw$g02z01),
+  youngest_age = 113 - max_by,
+  f16_fa = clean(raw$f16z01), f16_mo = clean(raw$f16z02), f15 = clean(raw$f15z01),
+  c05 = clean(raw$c05r1),
+  c07 = clean(raw$c07r1),
+  inc = clean(raw$c15r1),
+  health = 6 - clean(raw$a11),
+  x05 = clean(raw$x05)
+) |>
+  mutate(
+    wfc = (wfc1 + wfc2) / 2,
+    fwc = (fwc3 + fwc4) / 2,
+    edu = case_when(b01 <= 4 ~ "國中以下", b01 <= 8 ~ "高中職",
+                    b01 <= 13 ~ "專科大學", b01 <= 15 ~ "研究所",
+                    TRUE ~ NA_character_),
+    edu = factor(edu, levels = c("國中以下","高中職","專科大學","研究所")),
+    kid_u6 = case_when(nchild == 0 ~ 0L,
+                       !is.na(youngest_age) ~ as.integer(youngest_age < 6),
+                       TRUE ~ NA_integer_),
+    live_parent = case_when(f15 == 2 ~ 0L,
+                            f16_fa == 1 | f16_mo == 1 ~ 1L,
+                            f16_fa == 0 & f16_mo == 0 ~ 0L,
+                            TRUE ~ NA_integer_),
+    emp3 = case_when(c05 %in% c(3,4,6,7) ~ "受僱者",
+                     c05 %in% c(1,2,9)   ~ "自營老闆合夥",
+                     c05 %in% c(5,8)     ~ "家屬工作者",
+                     TRUE ~ NA_character_),
+    emp3 = factor(emp3, levels = c("受僱者","自營老闆合夥","家屬工作者")),
+    employee = as.integer(emp3 == "受僱者"),
+    industry = factor(industry_of(c07)),
+    ln_inc = log(inc + 1),
+    region = factor(region_of(x05), levels = c("北部","中部","南部","東部","離島")),
+    in_s2 = !is.na(wfh) & !is.na(c19d)
+  )
+
+s1 <- d |> filter(!is.na(wfh))
+s2 <- d |> filter(in_s2)
+
+data.frame(樣本 = c("樣本一：工作者", "樣本二：有工作彈性與衝突資料的工作者"),
+           人數 = c(nrow(s1), nrow(s2)),
+           在家工作 = c(sum(s1$wfh), sum(s2$wfh))) |> save_tab("00_samples")
+```
+
+```{r outcomes}
+y_s1 <- c(happy = "快樂程度 (1–7)", life = "生活品質 (1–7)",
+          jobsat = "工作滿意度 (1–4)", famsat = "家庭生活滿意度 (1–4)")
+y_s2 <- c(wfc = "工作→家庭衝突指數 (1–5)", fwc = "家庭→工作衝突指數 (1–5)",
+          wfc1 = "(1) 上班太累", wfc2 = "(2) 工作時間太多",
+          fwc3 = "(3) 照料家裡很累", fwc4 = "(4) 家事難專心", y_s1)
+# 圖上用英文，避免中文字型問題
+y_en <- c(happy = "Happiness", life = "Quality of life", jobsat = "Job satisfaction",
+          famsat = "Family-life satisfaction", wfc = "Work-to-family conflict",
+          fwc = "Family-to-work conflict", wfc1 = "(1) Too tired after work",
+          wfc2 = "(2) Too much time at work", fwc3 = "(3) Tired from family care",
+          fwc4 = "(4) Hard to focus at work")
+```
+
+# PSM：調整配對變數後重跑
+
+## 做了什麼改變
+
+- **新的配對變數**：女性、年齡、年齡平方、教育、居住地區。
+- **從配對拿掉**：已婚、子女數、有 6 歲以下子女、與父母同住。它們留在平衡表上**僅供參考**。
+- **做法不變**：logit 估 propensity score，1:1 最近鄰配對、不重複使用對照組，caliper = 0.2 個 logit 分數標準差，分數高的先配。ATT 用成對 t 檢定；標準誤沒有考慮分數是估計出來的，所以只是近似。
+- 因為少了幾個會缺失的變數，進入配對的人數會比第一輪多。
+
+```{r psm-fn}
+ps_new <- wfh ~ female + age + I(age^2) + edu + region
+need_new <- c("wfh", "female", "age", "edu", "region")
+ps_old <- wfh ~ female + age + I(age^2) + edu + married + nchild + kid_u6 + live_parent + region
+need_old <- c("wfh", "female", "age", "edu", "married", "nchild", "kid_u6", "live_parent", "region")
+
+psm_match <- function(df, formula, need, caliper = 0.2) {
+  df <- as.data.frame(df[complete.cases(df[, need]), ])
+  df$edu <- droplevels(df$edu); df$region <- droplevels(df$region)
+  fit <- glm(formula, data = df, family = binomial)
+  df$ps  <- fitted(fit)
+  df$lps <- predict(fit, type = "link")
+  cal <- caliper * sd(df$lps)
+  tr <- which(df$wfh == 1); co <- which(df$wfh == 0)
+  tr <- tr[order(-df$lps[tr])]
+  used <- rep(FALSE, length(co))
+  df$pair <- NA_integer_
+  k <- 0L
+  for (i in tr) {
+    dist <- abs(df$lps[co] - df$lps[i]); dist[used] <- Inf
+    j <- which.min(dist)
+    if (dist[j] <= cal) {
+      k <- k + 1L; used[j] <- TRUE
+      df$pair[c(i, co[j])] <- k
+    }
+  }
+  list(df = df, fit = fit, caliper = cal)
+}
+
+psm_pairs <- function(m, y) {
+  m$df[!is.na(m$df$pair), ] |> select(pair, wfh, y = all_of(y)) |>
+    pivot_wider(names_from = wfh, values_from = y, names_prefix = "g") |>
+    filter(!is.na(g1), !is.na(g0))
+}
+
+psm_att <- function(m, ys) {
+  bind_rows(lapply(names(ys), function(y) {
+    w <- psm_pairs(m, y)
+    tt <- t.test(w$g1, w$g0, paired = TRUE)
+    df <- m$df; ok <- !is.na(df[[y]])
+    data.frame(y = y, 結果變數 = ys[[y]],
+               raw = mean(df[[y]][ok & df$wfh == 1]) - mean(df[[y]][ok & df$wfh == 0]),
+               att = unname(tt$estimate), se = unname(tt$stderr), p = tt$p.value,
+               配對數 = nrow(w), sd_y = sd(df[[y]][ok & df$wfh == 0]))
+  }))
+}
+
+psm_summary <- function(m, name) {
+  df <- m$df
+  data.frame(樣本 = name, 共變數齊全人數 = nrow(df), 在家工作 = sum(df$wfh == 1),
+             非在家工作 = sum(df$wfh == 0), 配對數 = max(c(0L, df$pair), na.rm = TRUE),
+             caliper剔除的在家工作者 = sum(df$wfh == 1 & is.na(df$pair)))
+}
+
+add_dummies <- function(df, var, prefix) {
+  for (lv in levels(df[[var]])) df[[paste0(prefix, "：", lv)]] <- as.integer(df[[var]] == lv)
+  df
+}
+
+# SMD 的分母固定用配對前兩組變異數的平均開根號
+psm_balance <- function(m) {
+  df <- m$df
+  df$emp3 <- factor(df$emp3); df$industry <- factor(df$industry)
+  df <- df |> add_dummies("edu", "Edu") |> add_dummies("region", "Region") |>
+    add_dummies("emp3", "Emp") |> add_dummies("industry", "Ind")
+  m_v <- c("female", "age", grep("^(Edu|Region)：", names(df), value = TRUE))
+  r_v <- c("married", "nchild", "kid_u6", "live_parent",
+           grep("^(Emp|Ind)：", names(df), value = TRUE), "ln_inc", "health", "hours")
+  mt <- df[!is.na(df$pair), ]
+  bind_rows(lapply(c(m_v, r_v), function(v) {
+    a <- df[[v]]; g <- df$wfh; b <- mt[[v]]; h <- mt$wfh
+    s <- sqrt((var(a[g == 1], na.rm = TRUE) + var(a[g == 0], na.rm = TRUE)) / 2)
+    data.frame(變數 = v, 有配對 = ifelse(v %in% m_v, "是", "否（僅供參考）"),
+               smd_before = (mean(a[g == 1], na.rm = TRUE) - mean(a[g == 0], na.rm = TRUE)) / s,
+               smd_after  = (mean(b[h == 1], na.rm = TRUE) - mean(b[h == 0], na.rm = TRUE)) / s)
+  }))
+}
+
+bal_tab <- function(b) b |> mutate(across(c(smd_before, smd_after), ~ round(.x, 3)))
+```
+
+```{r psm-run}
+m_a  <- psm_match(s1, ps_new, need_new)
+m_b  <- psm_match(s2, ps_new, need_new)
+m_a0 <- psm_match(s1, ps_old, need_old)   # 第一輪的設定，用來比較
+m_b0 <- psm_match(s2, ps_old, need_old)
+att_a <- psm_att(m_a, y_s1);  att_b <- psm_att(m_b, y_s2)
+att_a0 <- psm_att(m_a0, y_s1); att_b0 <- psm_att(m_b0, y_s2)
+bal_a <- psm_balance(m_a);    bal_b <- psm_balance(m_b)
+```
+
+## 配對摘要
+
+**表：配對人數。** 「第一輪」列用第一輪的配對變數重算，應與 `First_round/output/08_psm.csv` 一致。
+
+```{r psm-summary}
+rbind(psm_summary(m_a, "樣本一（第二輪）"), psm_summary(m_a0, "樣本一（第一輪）"),
+      psm_summary(m_b, "樣本二（第二輪）"), psm_summary(m_b0, "樣本二（第一輪）")) |>
+  save_tab("01_psm_summary")
+```
+
+## 平衡
+
+**表：配對前後的標準化平均差（SMD）。** |SMD| < 0.1 視為平衡。
+
+**樣本一：**
+
+```{r bal-a}
+save_tab(bal_tab(bal_a), "02_psm_balance_sample1")
+```
+
+**樣本二：**
+
+```{r bal-b}
+save_tab(bal_tab(bal_b), "03_psm_balance_sample2")
+```
+
+```{r fig-love}
+plot_love <- function(b, title) function() {
+  b <- b[nrow(b):1, ]
+  op <- par(mar = c(4.5, 11, 3, 1), cex = 0.75); on.exit(par(op))
+  n <- nrow(b); xmax <- max(abs(c(b$smd_before, b$smd_after)), na.rm = TRUE) * 1.05
+  plot(NA, xlim = c(0, xmax), ylim = c(1, n), yaxt = "n", ylab = "",
+       xlab = "Absolute standardized mean difference", main = title, bty = "n")
+  abline(v = 0.1, lty = 2, col = "grey55")
+  abline(h = sum(b$有配對 != "是") + 0.5, col = "grey75")
+  en <- b$變數
+  tr <- c(female = "Female", age = "Age", married = "Married", nchild = "No. of children",
+          kid_u6 = "Child under 6", live_parent = "Lives with parents", ln_inc = "Log monthly income",
+          health = "Self-rated health", hours = "Weekly hours", 國中以下 = "Junior high or below", 高中職 = "Senior high", 專科大學 = "College",
+          研究所 = "Graduate", 北部 = "North", 中部 = "Central", 南部 = "South", 東部 = "East", 離島 = "Islands",
+          受僱者 = "Employee", 自營老闆合夥 = "Self-employed", 家屬工作者 = "Family worker",
+          農林漁牧 = "Agriculture", 製造營造礦業水電 = "Manufacturing", 批發零售運輸餐飲 = "Trade/food",
+          資通金融專業 = "ICT/finance", 公行教育醫療 = "Public/edu/health", 其他服務 = "Other services")
+  for (k in names(tr)) en <- gsub(k, tr[[k]], en, fixed = TRUE)
+  en <- gsub("：", ": ", en, fixed = TRUE)
+  axis(2, at = 1:n, labels = en, las = 1, tick = FALSE)
+  segments(abs(b$smd_before), 1:n, abs(b$smd_after), 1:n, col = "grey80")
+  points(abs(b$smd_before), 1:n, pch = 21, col = col_c, bg = "white", cex = 1.2)
+  points(abs(b$smd_after), 1:n, pch = 19, col = col_t, cex = 1.2)
+  legend("bottomright", bty = "n", pch = c(21, 19), col = c(col_c, col_t),
+         legend = c("Before matching", "After matching"))
+}
+save_plot("fig1_love_sample1", 7.5, 7, plot_love(bal_a, "Sample 1: covariate balance"))
+save_plot("fig2_love_sample2", 7.5, 7, plot_love(bal_b, "Sample 2: covariate balance"))
+```
+
+![](table/fig1_love_sample1.png)
+
+![](table/fig2_love_sample2.png)
+
+圖中橫線以上是有配對的變數，橫線以下是僅供參考的變數；虛線是 0.1。
+
+## ATT：第二輪 vs. 第一輪
+
+**表：在家工作的 ATT。** 配對前差異與 ATT 都是在家工作 − 非在家工作。* p<.1, ** p<.05, *** p<.01。
+
+```{r att-table}
+att_compare <- function(new, old) {
+  data.frame(結果變數 = new$結果變數,
+             配對前差異 = sprintf("%+.3f", new$raw),
+             ATT_第二輪 = est_txt(new$att, new$p), SE_第二輪 = sprintf("%.3f", new$se),
+             配對數_第二輪 = new$配對數,
+             ATT_第一輪 = est_txt(old$att, old$p), 配對數_第一輪 = old$配對數)
+}
+```
+
+**樣本一：**
+
+```{r att-a}
+save_tab(att_compare(att_a, att_a0), "04_psm_att_sample1")
+```
+
+**樣本二：**
+
+```{r att-b}
+save_tab(att_compare(att_b, att_b0), "05_psm_att_sample2")
+```
+
+# 基礎 OLS
+
+$$Y_i = \alpha + \beta\, WFH_i + \gamma X_i + \varepsilon_i$$
+
+- $X_i$ 和 PSM 相同：女性、年齡、年齡平方、教育、居住地區。**不放工作變數。**
+- 欄 (1) 不加控制、欄 (2) 加控制；兩欄用同一群人（四個控制變數都有資料者），也就是 PSM 用的樣本。
+- 括號內是異質變異穩健標準誤。
+- 內生性仍在：能力、偏好等沒觀察到的因素留在 $\varepsilon_i$，若同時影響在家工作與 $Y$，$\beta$ 就有偏誤。
+
+```{r ols-fn}
+ctrl <- "female + age + I(age^2) | edu + region"
+
+ols_fit <- function(y, df, rhs) feols(as.formula(paste(y, "~", rhs)), data = df, vcov = "hetero")
+coef_row <- function(m) {
+  ct <- coeftable(m)
+  list(b = ct["wfh", 1], se = ct["wfh", 2], p = ct["wfh", 4], n = nobs(m))
+}
+cell <- function(r) sprintf("%s (%.3f)", est_txt(r$b, r$p), r$se)
+
+ols_main <- function(df, ys) {
+  bind_rows(lapply(names(ys), function(y) {
+    dy <- df[!is.na(df[[y]]), ]
+    r1 <- coef_row(ols_fit(y, dy, "wfh")); r2 <- coef_row(ols_fit(y, dy, paste("wfh +", ctrl)))
+    data.frame(y = y, 結果變數 = ys[[y]], `(1) 不加控制` = cell(r1), `(2) 加控制` = cell(r2),
+               N = r2$n, 在家工作人數 = sum(dy$wfh == 1), b = r2$b, se = r2$se,
+               sd_y = sd(dy[[y]][dy$wfh == 0]), check.names = FALSE)
+  }))
+}
+ols_a <- ols_main(m_a$df, y_s1)
+ols_b <- ols_main(m_b$df, y_s2)
+show_ols <- function(x) select(x, -y, -b, -se, -sd_y)
+```
+
+**表：樣本一，各結果對在家工作的 OLS 係數。**
+
+```{r ols-a}
+save_tab(show_ols(ols_a), "06_ols_sample1")
+```
+
+**表：樣本二，各結果對在家工作的 OLS 係數。**
+
+```{r ols-b}
+save_tab(show_ols(ols_b), "07_ols_sample2")
+```
+
+## OLS 與 PSM 放在一起看
+
+不同結果的量表不同，所以圖上的估計值都除以非在家工作者的標準差（單位：SD），橫線是 95% 信賴區間。
+
+```{r fig-forest}
+plot_forest <- function(ols, att, title) function() {
+  ys <- rev(ols$y); n <- length(ys)
+  o <- ols[match(ys, ols$y), ]; a <- att[match(ys, att$y), ]
+  ob <- o$b / o$sd_y; ose <- o$se / o$sd_y
+  ab <- a$att / a$sd_y; ase <- a$se / a$sd_y
+  lo <- min(ob - 1.96 * ose, ab - 1.96 * ase); hi <- max(ob + 1.96 * ose, ab + 1.96 * ase)
+  op <- par(mar = c(4.5, 12, 3, 1), cex = 0.85); on.exit(par(op))
+  plot(NA, xlim = c(lo, hi), ylim = c(0.5, n + 0.5), yaxt = "n", ylab = "", bty = "n",
+       xlab = "WFH estimate, in SD of the outcome", main = title)
+  abline(v = 0, col = "grey55")
+  axis(2, at = 1:n, labels = y_en[ys], las = 1, tick = FALSE)
+  segments(ob - 1.96 * ose, 1:n + .14, ob + 1.96 * ose, 1:n + .14, col = col_c, lwd = 2)
+  segments(ab - 1.96 * ase, 1:n - .14, ab + 1.96 * ase, 1:n - .14, col = col_t, lwd = 2)
+  points(ob, 1:n + .14, pch = 19, col = col_c, cex = 1.2)
+  points(ab, 1:n - .14, pch = 17, col = col_t, cex = 1.2)
+  legend("topright", bty = "n", pch = c(19, 17), col = c(col_c, col_t),
+         legend = c("OLS with controls", "PSM (ATT)"))
+}
+save_plot("fig3_ols_psm_sample1", 7.5, 3.8, plot_forest(ols_a, att_a, "Sample 1: OLS vs. PSM"))
+save_plot("fig4_ols_psm_sample2", 7.5, 6, plot_forest(ols_b, att_b, "Sample 2: OLS vs. PSM"))
+```
+
+![](table/fig3_ols_psm_sample1.png)
+
+![](table/fig4_ols_psm_sample2.png)
+
+# Appendix A：如果放進工作變數
+
+老師提醒工作變數可能是 **bad control**：在家工作可能影響收入、工時，甚至就業類型本身。這張表只用來看放進去之後係數變多少，**不是主要結果**。
+
+- 欄 (3) 在欄 (2) 之外再加就業類型、行業、ln 月收入、每週工時。
+- 三欄用同一群人（工作變數也都有資料者），所以人數比主表少。
+
+```{r bad-control}
+work <- "female + age + I(age^2) + ln_inc + hours | edu + region + emp3 + industry"
+bad_tab <- function(df, ys) {
+  df <- df[complete.cases(df[, c("emp3", "industry", "ln_inc", "hours")]), ]
+  bind_rows(lapply(names(ys), function(y) {
+    dy <- df[!is.na(df[[y]]), ]
+    r <- lapply(c("wfh", paste("wfh +", ctrl), paste("wfh +", work)),
+                function(rhs) coef_row(ols_fit(y, dy, rhs)))
+    data.frame(結果變數 = ys[[y]], `(1) 不加控制` = cell(r[[1]]), `(2) 加控制` = cell(r[[2]]),
+               `(3) 再加工作變數` = cell(r[[3]]), N = r[[3]]$n,
+               在家工作人數 = sum(dy$wfh == 1), check.names = FALSE)
+  }))
+}
+```
+
+**樣本一：**
+
+```{r bad-a}
+save_tab(bad_tab(m_a$df, y_s1), "08_appendix_bad_control_sample1")
+```
+
+**樣本二：**
+
+```{r bad-b}
+save_tab(bad_tab(m_b$df, y_s2), "09_appendix_bad_control_sample2")
+```
+
+# Appendix B：就業類型比較
+
+第一輪發現在家工作者多半是自營者。就業類型可能是混淆因子，也可能是在家工作的管道，所以這裡**不當控制變數，改成分組跑**。
+
+## 各組的組成
+
+```{r group-def}
+groups <- list(
+  "受僱者" = quote(emp3 == "受僱者"),
+  "自營・老闆・合夥（合計）" = quote(emp3 == "自營老闆合夥"),
+  "　其中：自己一人" = quote(c05 == 1),
+  "　其中：老闆（有僱人）" = quote(c05 == 2),
+  "家屬工作者" = quote(emp3 == "家屬工作者"))
+pick <- function(df, g) df[which(eval(groups[[g]], df)), ]
+
+bind_rows(lapply(names(groups), function(g) {
+  a <- pick(s1, g); b <- pick(s2, g)
+  data.frame(就業類型 = g, 樣本一人數 = nrow(a), 樣本一在家工作 = sum(a$wfh),
+             在家工作比例 = pct(mean(a$wfh)), 樣本二人數 = nrow(b), 樣本二在家工作 = sum(b$wfh))
+})) |> save_tab("10_appendix_emp_composition")
+```
+
+## 分組 OLS
+
+每一格是在家工作的係數（穩健標準誤），控制變數與主表欄 (2) 相同。`n` 是該組的在家工作人數；**n 很小時不要解讀**。
+
+最後一欄檢定「受僱者與自營者的在家工作係數是否不同」：在兩組合併的樣本中估 `wfh × 自營`（控制變數也都和自營虛擬變數交乘），報告交乘項。
+
+```{r group-ols}
+group_ols <- function(df, ys) {
+  bind_rows(lapply(names(ys), function(y) {
+    cells <- sapply(names(groups), function(g) {
+      dy <- pick(df, g); dy <- dy[!is.na(dy[[y]]), ]
+      n1 <- sum(dy$wfh == 1)
+      if (n1 < 5 || n1 == nrow(dy)) return(sprintf("— (n=%d)", n1))
+      r <- tryCatch(coef_row(ols_fit(y, dy, paste("wfh +", ctrl))), error = function(e) NULL)
+      if (is.null(r)) sprintf("— (n=%d)", n1) else sprintf("%s (n=%d)", cell(r), n1)
+    })
+    two <- df[which(df$emp3 %in% c("受僱者", "自營老闆合夥") & !is.na(df[[y]])), ]
+    two$self <- as.integer(two$emp3 == "自營老闆合夥")
+    it <- tryCatch({
+      m <- feols(as.formula(paste(y, "~ wfh * self + self:(female + age + I(age^2)) + female + age + I(age^2) | edu^self + region^self")),
+                 data = two, vcov = "hetero")
+      ct <- coeftable(m); sprintf("%s (%.3f)", est_txt(ct["wfh:self", 1], ct["wfh:self", 4]), ct["wfh:self", 2])
+    }, error = function(e) "—")
+    as.data.frame(c(list(結果變數 = ys[[y]]), as.list(cells), list(`自營−受僱差異` = it)),
+                  check.names = FALSE)
+  }))
+}
+```
+
+**樣本一：**
+
+```{r group-a}
+save_tab(group_ols(m_a$df, y_s1), "11_appendix_group_ols_sample1")
+```
+
+**樣本二：** 自營者大多沒有被問到家庭衝突題，人數很少。
+
+```{r group-b}
+save_tab(group_ols(m_b$df, y_s2), "12_appendix_group_ols_sample2")
+```
+
+## 分組 PSM
+
+在受僱者、自營者內各自重新估分數、重新配對，配對變數相同。
+
+```{r group-psm}
+sub_psm <- function(df, g, ys, name) {
+  m <- psm_match(pick(df, g), ps_new, need_new)
+  a <- psm_att(m, ys)
+  list(sum = psm_summary(m, name), att = a,
+       max_smd = max(abs(psm_balance(m) |> filter(有配對 == "是") |> pull(smd_after)), na.rm = TRUE))
+}
+g_e <- "受僱者"; g_s <- "自營・老闆・合夥（合計）"
+p_e1 <- sub_psm(s1, g_e, y_s1, "樣本一・受僱者")
+p_s1 <- sub_psm(s1, g_s, y_s1, "樣本一・自營者")
+p_e2 <- sub_psm(s2, g_e, y_s2, "樣本二・受僱者")
+
+cbind(rbind(p_e1$sum, p_s1$sum, p_e2$sum),
+      配對後最大SMD = round(c(p_e1$max_smd, p_s1$max_smd, p_e2$max_smd), 3)) |>
+  save_tab("13_appendix_group_psm_summary")
+
+bind_rows(
+  mutate(p_e1$att, 組別 = "樣本一・受僱者"),
+  mutate(p_s1$att, 組別 = "樣本一・自營者"),
+  mutate(p_e2$att, 組別 = "樣本二・受僱者")) |>
+  transmute(組別, 結果變數, ATT = est_txt(att, p), SE = sprintf("%.3f", se), 配對數) |>
+  save_tab("14_appendix_group_psm_att")
+```
+
+```{r fig-group}
+plot_group <- function() {
+  ys <- rev(names(y_s1)); n <- length(ys)
+  e <- p_e1$att[match(ys, p_e1$att$y), ]; s <- p_s1$att[match(ys, p_s1$att$y), ]
+  eb <- e$att / e$sd_y; ese <- e$se / e$sd_y; sb <- s$att / s$sd_y; sse <- s$se / s$sd_y
+  lo <- min(eb - 1.96 * ese, sb - 1.96 * sse); hi <- max(eb + 1.96 * ese, sb + 1.96 * sse)
+  op <- par(mar = c(4.5, 12, 3, 1), cex = 0.85); on.exit(par(op))
+  plot(NA, xlim = c(lo, hi), ylim = c(0.5, n + 1.2), yaxt = "n", ylab = "", bty = "n",
+       xlab = "ATT, in SD of the outcome", main = "Sample 1: PSM within employment type")
+  abline(v = 0, col = "grey55")
+  axis(2, at = 1:n, labels = y_en[ys], las = 1, tick = FALSE)
+  segments(eb - 1.96 * ese, 1:n + .14, eb + 1.96 * ese, 1:n + .14, col = col_c, lwd = 2)
+  segments(sb - 1.96 * sse, 1:n - .14, sb + 1.96 * sse, 1:n - .14, col = col_t, lwd = 2)
+  points(eb, 1:n + .14, pch = 19, col = col_c, cex = 1.2)
+  points(sb, 1:n - .14, pch = 17, col = col_t, cex = 1.2)
+  legend("topright", bty = "n", pch = c(19, 17), col = c(col_c, col_t),
+         legend = c("Employees", "Self-employed / employer / partner"))
+}
+save_plot("fig5_group_psm", 7.5, 3.8, plot_group)
+```
+
+![](table/fig5_group_psm.png)
+
+# 讀表重點
+
+```{r key-numbers}
+a_b <- function(att, y) att[att$y == y, ]
+txt <- function(r) gsub("*", "\\*", est_txt(r$att, r$p), fixed = TRUE)   # 跳脫星號，避免被當成 Markdown 粗體
+ols_b_tired <- ols_b[ols_b$y == "wfc1", ]
+emp_smd <- bal_a$smd_after[bal_a$變數 == "Emp：受僱者"]
+nchild_smd <- bal_b$smd_after[bal_b$變數 == "nchild"]
+```
+
+1. **最穩定的兩個結果**：快樂程度（樣本一 ATT `r txt(a_b(att_a, "happy"))`）和「上班太累」（樣本二 ATT `r txt(a_b(att_b, "wfc1"))`，OLS `r sprintf("%+.3f", ols_b_tired$b)`）。方向在 OLS、PSM、受僱者分組都一致。
+2. **不穩定的結果**：家庭生活滿意度在 OLS 顯著，但第二輪 PSM 不顯著（樣本一 `r txt(a_b(att_a, "famsat"))`，樣本二 `r txt(a_b(att_b, "famsat"))`）。把婚姻、子女拿出配對後，配對組的這些變數不再平衡（樣本二子女數 SMD = `r round(nchild_smd, 2)`），這可能是原因之一。
+3. **PSM 仍沒有解決就業類型**：配對後樣本一受僱者比例的 SMD 還有 `r round(emp_smd, 2)`，所以合併樣本的 ATT 仍混有自營與受僱的差異。
+4. **工作變數會改變結論**：Appendix A 中，工作→家庭衝突的係數放入工作變數後明顯變小，但這個變化不能直接解讀，因為工作變數可能是 bad control，也可能是真正的混淆因子。
+5. **分組結果檢定力低**：受僱者在家工作只有約 50 人，分組 PSM 的配對後最大 SMD 也偏高；自營與受僱的差異都不顯著，不代表兩組真的相同。
+
+```{r session}
+sessionInfo()
+```

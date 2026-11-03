@@ -1,0 +1,737 @@
+---
+title: "Fixed Effects 與 Channel 分析：PSFD 2016–2024"
+author: "Group 3: EKI"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    df_print: kable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+library(haven)
+library(dplyr)
+library(tidyr)
+library(fixest)
+library(knitr)
+setFixest_notes(FALSE)
+
+OUT <- "table"
+dir.create(OUT, showWarnings = FALSE)
+set.seed(20261102)
+```
+
+# 這份檔案在做什麼
+
+- **問題**：同一個人從通勤變成在家工作（WFH）之後，幸福感和家庭衝突有沒有改變？如果有，是透過什麼管道？
+- **資料**：PSFD RR2016、RR2018、RR2020、RR2022、RR2024，共五期。
+- **模型**（$i$ 是人，$t$ 是調查年）：
+
+$$Y_{it} = \alpha_i + \lambda_t + \beta\, WFH_{it} + \gamma X_{it} + \varepsilon_{it}$$
+
+- 標準誤 cluster 在個人層級。$\beta$ 只靠「WFH 狀態改變過的人」（switcher）估計。
+- 所有比例都是**未加權**。圖和表都存到 `Second_round/table/`，檔名以 `fe` 開頭。
+
+```{r helpers}
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+stars <- function(p) ifelse(is.na(p), "", ifelse(p < .01, "***", ifelse(p < .05, "**", ifelse(p < .1, "*", ""))))
+est_txt <- function(b, p) paste0(sprintf("%+.3f", b), stars(p))
+cell <- function(b, se, p) sprintf("%s (%.3f)", est_txt(b, p), se)
+
+save_tab <- function(df, name) {
+  path <- file.path(OUT, paste0(name, ".csv"))
+  con <- file(path, open = "wb"); writeBin(as.raw(c(0xEF, 0xBB, 0xBF)), con); close(con)
+  write.table(df, path, append = TRUE, sep = ",", row.names = FALSE,
+              fileEncoding = "UTF-8", qmethod = "double")
+  kable(df, row.names = FALSE)
+}
+save_plot <- function(name, width, height, draw) {
+  png(file.path(OUT, paste0(name, ".png")), width = width, height = height, units = "in", res = 200)
+  draw(); dev.off()
+  invisible()
+}
+col_a <- "#2a78d6"; col_b <- "#eb6834"
+```
+
+# 建立 panel
+
+## 各期題號對照
+
+舊資料的特殊碼是**正數**（例如 96、98、996、9999996，0 常代表跳答），2022 起才改成負數，所以每個變數都用「合理範圍」清理，範圍外一律設為缺失。
+
+| 變數 | 2016 | 2018 | 2020 | 2022 | 2024 |
+|---|---|---|---|---|---|
+| 快樂 | a03a | a03c | w01a | a06 | a06 |
+| 生活品質 | a03b | a03d | w01c | a09 | a09 |
+| 工作滿意 | a06b | a06b | w04 | c03 | c03 |
+| 家庭滿意 | b12 | b08 | b08 | f17 | f17 |
+| 通勤方式 | a08d01 | a08d01 | w05f01 | c14z01r1 | c14z01r1 |
+| 通勤分鐘 | a08d02 | a08d02 | w05f02 | c14z02r1 | c14z02r1 |
+| 為誰工作 | a07 | a07a | w05a | c05r1 | c05r1 |
+| 每週工時 | a10b01 | a10b | w06g | c19r1 | c19br1 |
+| 月收入 | a09a01 | a09a01 | w06a | c15r1 | c15r1 |
+| 每週家務 | c02a | c02a | c02a | k01 | k01 |
+| 陪子女唸書 | b17a | b13a | b13a | g39 | g39 |
+| 自評健康 | a04a | a04a | w01e | a11 | a11 |
+| 婚姻 | a17a | a17a | w20b | d02 | d02b |
+| 公司換了 | a11b01 | a11z01 | w09z01 | c04z01、c20z01 | c04z01r1、c20z01r1 |
+| 工作家庭衝突 | — | — | w08z01–04 | — | c19i01–04 |
+
+**串接方式**：依資料使用說明，2016–2022 的樣本編號乘以 10，對應 2024 的編號。
+
+```{r load-waves}
+ddir <- "../data"
+read_w <- function(f) tryCatch(read_sav(file.path(ddir, f), encoding = "UTF-8"),
+                               error = function(e) read_sav(file.path(ddir, f), encoding = "CP950"))
+R <- list(`2016` = read_w("RR2016/RR2016_v201801_spss.sav"),
+          `2018` = read_w("RR2018/RR2018_v201907_spss.sav"),
+          `2020` = read_w("RR2020/psfd_rr2020_v202208_spss.sav"),
+          `2022` = read_w("RR2022/psfd_rr2022_v202403_spss.sav"),
+          `2024` = read_w("2024_data/psfd_rr2024_v202603_spss.sav"))
+sapply(R, nrow)
+```
+
+```{r build}
+rng <- function(x, lo, hi) { x <- as.numeric(x); x[x < lo | x > hi] <- NA; x }
+
+region_of <- function(z) case_when(
+  z %in% c(209:212, 880:896)                    ~ "離島",
+  z >= 100 & z <= 349                           ~ "北部",
+  (z >= 350 & z <= 559) | (z >= 630 & z <= 655) ~ "中部",
+  (z >= 600 & z <= 625) | (z >= 700 & z <= 947) ~ "南部",
+  z >= 950 & z <= 983                           ~ "東部",
+  TRUE ~ NA_character_)
+
+industry_of <- function(z) case_when(
+  z >= 1  & z <= 3  ~ "農林漁牧",
+  z >= 5  & z <= 43 ~ "製造營造礦業水電",
+  z >= 45 & z <= 56 ~ "批發零售運輸餐飲",
+  z >= 58 & z <= 76 ~ "資通金融專業",
+  z >= 83 & z <= 88 ~ "公行教育醫療",
+  (z >= 77 & z <= 82) | (z >= 90 & z <= 96) ~ "其他服務",
+  TRUE ~ NA_character_)
+
+map <- list(
+  `2016` = c(happy="a03a", life="a03b", job="a06b", fam="b12", edu="a03c", health="a04a", emp="a07",
+             ind="a08a01", com="a08d01", cmin="a08d02", inc="a09a01", hours="a10b01", nchild="b15",
+             tutor="b17a", hw="c02a", fa="b11b01", mo="b11b02", by="a02a", kid="b16c01c"),
+  `2018` = c(happy="a03c", life="a03d", job="a06b", fam="b08", edu="a03a", health="a04a", emp="a07a",
+             ind="a08a01", com="a08d01", cmin="a08d02", inc="a09a01", hours="a10b", nchild="b11",
+             tutor="b13a", hw="c02a", fa="b07b01", mo="b07b02", by="a02a", kid="b12c01z01c"),
+  `2020` = c(happy="w01a", life="w01c", job="w04", fam="b08", edu="a03a", health="w01e", emp="w05a",
+             ind="w05c01", com="w05f01", cmin="w05f02", inc="w06a", hours="w06g", nchild="b11",
+             tutor="b13a", hw="c02a", fa="b07b01", mo="b07b02", by="a02a", kid="b12c01z01c"),
+  `2022` = c(happy="a06", life="a09", job="c03", fam="f17", edu="b01", health="a11", emp="c05r1",
+             ind="c07r1", com="c14z01r1", cmin="c14z02r1", inc="c15r1", hours="c19r1", nchild="g02z01",
+             tutor="g39", hw="k01", fa="f16z01", mo="f16z02", by="a02z01", kid="g08z01c"),
+  `2024` = c(happy="a06", life="a09", job="c03", fam="f17", edu="b01", health="a11", emp="c05r1",
+             ind="c07r1", com="c14z01r1", cmin="c14z02r1", inc="c15r1", hours="c19br1", nchild="g02z01",
+             tutor="g39", hw="k01", fa="f16z01", mo="f16z02", by="a02z01", kid="g08z01c"))
+
+build_wave <- function(y) {
+  r <- R[[as.character(y)]]; m <- map[[as.character(y)]]; roc <- y - 1911
+  g <- function(k) r[[m[[k]]]]
+  id <- as.numeric(r$x01); if (y < 2024) id <- id * 10
+
+  # 最小子女的出生年（子女表最多 6 位）
+  kb <- sapply(1:6, function(i) rng(r[[paste0(m[["kid"]], i)]], 1, roc))
+  max_by <- apply(kb, 1, function(x) if (all(is.na(x))) NA else max(x, na.rm = TRUE))
+
+  married <- switch(as.character(y),
+    `2016` = , `2018` = { x <- rng(r$a17a, 1, 5); as.integer(x == 2) },
+    `2020` = { x <- rng(r$w20b, 1, 5); as.integer(x == 2) },
+    # 2022 只問「有沒有變化」：初婚、再婚、沒有變化且已婚 = 已婚
+    `2022` = { x <- rng(r$d02, 1, 11); as.integer(x %in% c(1, 2, 3, 8)) * ifelse(is.na(x), NA, 1L) },
+    `2024` = { x <- rng(r$d02b, 1, 5); z <- rng(r$d01, 1, 5); x <- ifelse(is.na(x), z, x); as.integer(x == 2) })
+
+  # 跟上次訪問比，公司／機構換了沒：舊資料 1 有、2 沒有；2022 起 1 有、0 沒有
+  jc <- switch(as.character(y),
+    `2016` = rng(r$a11b01, 1, 2) == 1, `2018` = rng(r$a11z01, 1, 2) == 1,
+    `2020` = rng(r$w09z01, 1, 2) == 1,
+    `2022` = { a <- rng(r$c04z01, 0, 1); b <- rng(r$c20z01, 0, 1); pmax(a, b, na.rm = TRUE) == 1 },
+    `2024` = { a <- rng(r$c04z01r1, 0, 1); b <- rng(r$c20z01r1, 0, 1); pmax(a, b, na.rm = TRUE) == 1 })
+
+  conf <- switch(as.character(y),
+    `2020` = paste0("w08z0", 1:4), `2024` = paste0("c19i0", 1:4), NULL)
+  cf <- if (is.null(conf)) matrix(NA_real_, nrow(r), 4) else sapply(conf, function(v) rng(r[[v]], 1, 5))
+
+  com <- rng(g("com"), 1, 3)
+  cmin <- rng(g("cmin"), 1, 600)
+  fa <- rng(g("fa"), 0, 1); mo <- rng(g("mo"), 0, 1)
+  lp <- case_when(fa == 1 | mo == 1 ~ 1L, fa == 0 & mo == 0 ~ 0L, TRUE ~ NA_integer_)
+  if (y == 2024) lp[rng(r$f15z01, 1, 2) == 2] <- 0L
+
+  tibble(
+    id = id, year = y, roc = roc, sample_type = as.numeric(r$x01a),
+    com = com, wfh = ifelse(is.na(com), NA, as.integer(com == 1)),
+    commute_min = case_when(com == 1 ~ 0, com == 2 ~ cmin, TRUE ~ NA_real_),
+    happy = rng(g("happy"), 1, 7), life = rng(g("life"), 1, 7),
+    jobsat = 5 - rng(g("job"), 1, 4), famsat = 5 - rng(g("fam"), 1, 4),
+    health = 6 - rng(g("health"), 1, 5),
+    hours = rng(g("hours"), 1, 168), hw = rng(g("hw"), 0, 168),
+    inc = rng(g("inc"), 1, 9999990), tutor_raw = rng(g("tutor"), 0, 168),
+    female0 = as.integer(rng(r$a01, 1, 2) == 2), by0 = rng(g("by"), 1, 100),
+    b01 = rng(g("edu"), 1, 15), married = married, nchild = rng(g("nchild"), 0, 20),
+    youngest_age = roc - max_by, live_parent = lp,
+    c05 = rng(g("emp"), 1, 9), c07 = rng(g("ind"), 1, 96), x05 = as.numeric(r$x05),
+    job_change = as.integer(jc),
+    wfc1 = cf[, 1], wfc2 = cf[, 2], fwc3 = cf[, 3], fwc4 = cf[, 4])
+}
+
+long <- bind_rows(lapply(c(2016, 2018, 2020, 2022, 2024), build_wave))
+
+# 不隨時間變動的變數：用這個人各期的眾數，避免單期填答錯誤
+mode1 <- function(x) { x <- x[!is.na(x)]; if (!length(x)) NA else as.numeric(names(which.max(table(x)))) }
+person <- long |> group_by(id) |>
+  summarise(female = mode1(female0), by = mode1(by0), sex_incons = n_distinct(female0, na.rm = TRUE) > 1,
+            n_wave = n(), .groups = "drop")
+
+p <- long |> left_join(person, by = "id") |>
+  mutate(
+    age = roc - by,
+    wfc = (wfc1 + wfc2) / 2, fwc = (fwc3 + fwc4) / 2,
+    edu = factor(case_when(b01 <= 4 ~ "國中以下", b01 <= 8 ~ "高中職", b01 <= 13 ~ "專科大學",
+                           b01 <= 15 ~ "研究所", TRUE ~ NA_character_),
+                 levels = c("國中以下","高中職","專科大學","研究所")),
+    kid_u6 = case_when(nchild == 0 ~ 0L, !is.na(youngest_age) ~ as.integer(youngest_age < 6),
+                       TRUE ~ NA_integer_),
+    kid_u12 = case_when(nchild == 0 ~ 0L, !is.na(youngest_age) ~ as.integer(youngest_age < 12),
+                        TRUE ~ NA_integer_),
+    # 舊資料的 0 分不出跳答或真的 0，所以只看最小子女未滿 18 歲的人
+    tutor = ifelse(!is.na(youngest_age) & youngest_age < 18, tutor_raw, NA),
+    emp3 = factor(case_when(c05 %in% c(3,4,6,7) ~ "受僱者", c05 %in% c(1,2,9) ~ "自營老闆合夥",
+                            c05 %in% c(5,8) ~ "家屬工作者", TRUE ~ NA_character_),
+                  levels = c("受僱者","自營老闆合夥","家屬工作者")),
+    employee = as.integer(emp3 == "受僱者"),
+    industry = factor(industry_of(c07)),
+    ln_inc = log(inc),
+    region = factor(region_of(x05), levels = c("北部","中部","南部","東部","離島")))
+
+# 工時、家務、陪讀有不少極端值：截尾在第 99 百分位
+wins <- function(x) { q <- quantile(x, .99, na.rm = TRUE); pmin(x, q) }
+w <- p |> filter(!is.na(wfh)) |>
+  mutate(across(c(hours, hw, tutor, commute_min), wins, .names = "{.col}_w")) |>
+  arrange(id, year) |>
+  group_by(id) |>
+  mutate(wfh_next = lead(wfh), wfh_prev = lag(wfh), year_prev = lag(year),
+         # 同一份工作的區段：公司換了，或中間有沒觀察到的期，就算新區段
+         new_spell = (coalesce(job_change, 0L) == 1) | (year - lag(year, default = first(year)) > 2),
+         spell = cumsum(new_spell),
+         ever_wfh = max(wfh), n_obs = n(), n_sw = n_distinct(wfh)) |>
+  ungroup()
+```
+
+## 串接檢查與樣本
+
+**表：各期人數。** `工作者` 是有回答通勤題的人，也就是 FE 的樣本。
+
+```{r wave-table}
+tab_w <- long |> group_by(年度 = year) |>
+  summarise(受訪者 = n(), 工作者 = sum(!is.na(wfh)), 在家工作 = sum(wfh == 1, na.rm = TRUE),
+            WFH比例 = pct(mean(wfh, na.rm = TRUE)),
+            有衝突資料的工作者 = sum(!is.na(wfh) & !is.na(wfc1)),
+            子女樣本比例 = pct(mean(sample_type == 3)))
+save_tab(tab_w, "fe01_waves")
+```
+
+```{r link-check}
+link <- data.frame(
+  項目 = c("出現過的人數", "性別跨期不一致的人", "工作者人數（至少一期）", "至少兩期是工作者", "曾經在家工作"),
+  人數 = c(nrow(person), sum(person$sex_incons), n_distinct(w$id),
+           n_distinct(w$id[w$n_obs >= 2]), n_distinct(w$id[w$ever_wfh == 1])))
+save_tab(link, "fe02_link_check")
+```
+
+## Switcher 有多少？
+
+FE 的 $\beta$ 完全靠這些人。`進入` 是相鄰兩次觀察從通勤變成在家工作，`離開` 相反。
+
+```{r switchers}
+sw_person <- w |> group_by(id) |> slice(1) |> ungroup() |>
+  filter(n_obs >= 2) |>
+  summarise(至少兩期的工作者 = n(), 一直通勤 = sum(ever_wfh == 0),
+            一直在家 = sum(ever_wfh == 1 & n_sw == 1), 換過狀態 = sum(n_sw == 2))
+tr <- w |> filter(!is.na(wfh_prev)) |>
+  mutate(type = case_when(wfh_prev == 0 & wfh == 1 ~ "進入WFH", wfh_prev == 1 & wfh == 0 ~ "離開WFH",
+                          wfh_prev == 1 ~ "留在WFH", TRUE ~ "留在通勤")) |>
+  group_by(id) |> mutate(emp_prev = lag(emp3)) |> ungroup()
+# emp_prev 要用全部 w 算，才不會少掉第一筆
+ep <- w |> group_by(id) |> mutate(emp_prev = lag(emp3)) |> ungroup() |> select(id, year, emp_prev)
+tr <- tr |> select(-emp_prev) |> left_join(ep, by = c("id", "year"))
+
+save_tab(as.data.frame(sw_person), "fe03_switcher_persons")
+
+tr_tab <- tr |> group_by(轉換 = type) |>
+  summarise(次數 = n(), 公司換了 = pct(mean(job_change == 1, na.rm = TRUE)),
+            就業類型改變 = pct(mean(emp3 != emp_prev, na.rm = TRUE)),
+            前一期是受僱者 = pct(mean(emp_prev == "受僱者", na.rm = TRUE)),
+            這一期是受僱者 = pct(mean(emp3 == "受僱者", na.rm = TRUE)))
+save_tab(tr_tab, "fe04_transitions")
+```
+
+**表：進入／離開 WFH 時，就業類型怎麼變。**
+
+```{r transition-emp}
+tr |> filter(type %in% c("進入WFH", "離開WFH"), !is.na(emp3), !is.na(emp_prev)) |>
+  count(轉換 = type, 前一期 = emp_prev, 這一期 = emp3) |>
+  group_by(轉換) |> mutate(比例 = pct(n / sum(n))) |> rename(次數 = n) |> ungroup() |>
+  save_tab("fe05_transition_emp")
+```
+
+```{r fig-rate}
+save_plot("fe_fig1_wfh_rate", 6.5, 3.6, function() {
+  op <- par(mar = c(4, 4.5, 3, 1), cex = 0.9); on.exit(par(op))
+  r <- w |> group_by(year) |> summarise(m = 100 * mean(wfh))
+  plot(r$year, r$m, type = "o", pch = 19, col = col_a, lwd = 2, ylim = c(0, max(r$m) * 1.25), bty = "n",
+       xaxt = "n", xlab = "Survey year", ylab = "Workers at home (%)", main = "Share of workers working at home")
+  axis(1, at = r$year)
+  text(r$year, r$m, sprintf("%.1f", r$m), pos = 3, cex = .85)
+})
+```
+
+![](table/fe_fig1_wfh_rate.png)
+
+# Fixed effects：主要結果
+
+```{r fe-setup}
+y_well <- c(happy = "快樂程度 (1–7)", life = "生活品質 (1–7)",
+            jobsat = "工作滿意度 (1–4)", famsat = "家庭生活滿意度 (1–4)")
+y_conf <- c(wfc = "工作→家庭衝突指數 (1–5)", fwc = "家庭→工作衝突指數 (1–5)",
+            wfc1 = "(1) 上班太累", wfc2 = "(2) 工作時間太多",
+            fwc3 = "(3) 照料家裡很累", fwc4 = "(4) 家事難專心")
+y_en <- c(happy = "Happiness", life = "Quality of life", jobsat = "Job satisfaction",
+          famsat = "Family-life satisfaction")
+
+x_t  <- "I(age^2) + married + nchild + kid_u6 + live_parent"
+need <- c("age", "married", "nchild", "kid_u6", "live_parent", "region")
+base <- w[complete.cases(w[, need]), ]
+
+fit <- function(y, rhs, df) feols(as.formula(paste(y, "~", rhs)), data = df, cluster = ~id)
+coef_of <- function(m, v = "wfh") {
+  ct <- coeftable(m); list(b = ct[v, 1], se = ct[v, 2], p = ct[v, 4], n = nobs(m))
+}
+txt <- function(r) cell(r$b, r$se, r$p)
+n_sw <- function(df, y, x = "wfh") {
+  df <- df[!is.na(df[[y]]) & !is.na(df[[x]]), ]
+  df |> group_by(id) |> summarise(s = n_distinct(.data[[x]]), .groups = "drop") |> summarise(sum(s == 2)) |> pull()
+}
+
+fe_tab <- function(df, ys) {
+  bind_rows(lapply(names(ys), function(y) {
+    d <- df[!is.na(df[[y]]) & !is.na(df$female) & !is.na(df$edu), ]
+    o <- coef_of(fit(y, paste("wfh + female + age + I(age^2) | year + edu + region"), d))
+    a <- coef_of(fit(y, "wfh | id + year", d))
+    b <- coef_of(fit(y, paste("wfh +", x_t, "| id + year + region"), d))
+    data.frame(y = y, 結果變數 = ys[[y]], `(1) 混合OLS` = txt(o), `(2) FE` = txt(a),
+               `(3) FE＋時變控制` = txt(b), 觀察值 = b$n, 人數 = n_distinct(d$id),
+               Switcher = n_sw(d, y), b_o = o$b, se_o = o$se, b_f = b$b, se_f = b$se,
+               sd_y = sd(d[[y]]), check.names = FALSE)
+  }))
+}
+show <- function(x) select(x, -y, -b_o, -se_o, -b_f, -se_f, -sd_y)
+main <- fe_tab(base, y_well)
+```
+
+- 欄 (1) 混合 OLS：加人口控制與年固定效果，用來和 FE 比較。
+- 欄 (2) FE：只有個人與年固定效果。
+- 欄 (3) FE＋時變控制（**主要設定**）：加年齡平方、已婚、子女數、6 歲以下子女、與父母同住、居住地區。線性年齡被個人＋年固定效果吸收；性別不隨時間變，也被吸收。**不放工作變數。**
+- 三欄用同一群人。括號內是 cluster 在個人層級的標準誤。
+
+**表：幸福感對 WFH。**
+
+```{r fe-main}
+save_tab(show(main), "fe06_main_wellbeing")
+```
+
+```{r fig-fe}
+save_plot("fe_fig2_ols_vs_fe", 7.2, 3.6, function() {
+  ys <- rev(main$y); n <- length(ys); m <- main[match(ys, main$y), ]
+  ob <- m$b_o / m$sd_y; os <- m$se_o / m$sd_y; fb <- m$b_f / m$sd_y; fs <- m$se_f / m$sd_y
+  op <- par(mar = c(4.5, 11, 3, 1), cex = .85); on.exit(par(op))
+  plot(NA, xlim = range(c(ob - 1.96 * os, ob + 1.96 * os, fb - 1.96 * fs, fb + 1.96 * fs, 0)),
+       ylim = c(.5, n + 1), yaxt = "n", ylab = "", bty = "n",
+       xlab = "WFH estimate, in SD of the outcome", main = "Pooled OLS vs. fixed effects")
+  abline(v = 0, col = "grey55"); axis(2, at = 1:n, labels = y_en[ys], las = 1, tick = FALSE)
+  segments(ob - 1.96 * os, 1:n + .14, ob + 1.96 * os, 1:n + .14, col = col_a, lwd = 2)
+  segments(fb - 1.96 * fs, 1:n - .14, fb + 1.96 * fs, 1:n - .14, col = col_b, lwd = 2)
+  points(ob, 1:n + .14, pch = 19, col = col_a, cex = 1.2); points(fb, 1:n - .14, pch = 17, col = col_b, cex = 1.2)
+  legend("topright", bty = "n", pch = c(19, 17), col = c(col_a, col_b),
+         legend = c("Pooled OLS", "Individual + year FE, with controls"))
+})
+```
+
+![](table/fe_fig2_ols_vs_fe.png)
+
+## 家庭衝突（只有 2020、2024 兩期）
+
+家庭衝突只有兩期，而且 2024 的題目幾乎只問受僱者，所以 switcher 很少。
+
+```{r fe-conflict}
+conf_df <- base |> filter(year %in% c(2020, 2024))
+conf_main <- fe_tab(conf_df, y_conf)
+save_tab(show(conf_main), "fe07_main_conflict")
+```
+
+# 穩健性
+
+## 放進工作變數（bad control 檢查）
+
+欄 (2) 再加就業類型、行業、ln 月收入、每週工時。這些變數可能是 WFH 的結果，所以**不是主要設定**。兩欄用同一群人。
+
+```{r fe-work}
+work_df <- base[complete.cases(base[, c("emp3", "industry", "ln_inc", "hours")]), ]
+bind_rows(lapply(names(y_well), function(y) {
+  d <- work_df[!is.na(work_df[[y]]), ]
+  a <- coef_of(fit(y, paste("wfh +", x_t, "| id + year + region"), d))
+  b <- coef_of(fit(y, paste("wfh + ln_inc + hours +", x_t, "| id + year + region + emp3 + industry"), d))
+  data.frame(結果變數 = y_well[[y]], `(1) FE＋時變控制` = txt(a), `(2) 再加工作變數` = txt(b),
+             觀察值 = b$n, Switcher = n_sw(d, y), check.names = FALSE)
+})) |> save_tab("fe08_work_controls")
+```
+
+## Switcher 是不是換了工作？
+
+- **同一份工作內**：把固定效果換成「人 × 工作區段」，只比較公司沒換的期間。這排除掉「WFH 改變其實是換工作」。
+- **一直是受僱者**：只留所有觀察期都是受僱者的人。
+- **一直是自營者**：只留所有觀察期都是自營・老闆・合夥的人。
+- **拿掉 2020**：疫情那一期可能不尋常。
+
+```{r fe-robust}
+stable <- base |> group_by(id) |>
+  mutate(all_emp = all(emp3 %in% "受僱者"), all_self = all(emp3 %in% "自營老闆合夥")) |> ungroup()
+rob <- function(df, label, fe = "id + year + region") {
+  bind_rows(lapply(names(y_well), function(y) {
+    d <- df[!is.na(df[[y]]), ]
+    fev <- if (grepl("spell", fe)) "idspell" else "id"
+    r <- tryCatch(coef_of(fit(y, paste("wfh +", x_t, "|", fe), d)), error = function(e) NULL)
+    sw <- d |> group_by(.data[[fev]]) |> summarise(s = n_distinct(wfh), .groups = "drop") |> summarise(sum(s == 2)) |> pull()
+    data.frame(設定 = label, 結果變數 = y_well[[y]],
+               係數 = if (is.null(r)) "—" else txt(r), 觀察值 = if (is.null(r)) NA else r$n, Switcher = sw,
+               b = if (is.null(r)) NA else r$b, se = if (is.null(r)) NA else r$se, sd_y = sd(d[[y]]), yv = y)
+  }))
+}
+base2 <- base |> mutate(idspell = paste(id, spell))
+rob_all <- bind_rows(
+  rob(base, "主要設定"),
+  rob(base2, "同一份工作內", "idspell + year + region"),
+  rob(filter(stable, all_emp), "一直是受僱者"),
+  rob(filter(stable, all_self), "一直是自營者"),
+  rob(filter(base, year != 2020), "拿掉 2020"))
+save_tab(select(rob_all, 設定, 結果變數, 係數, 觀察值, Switcher), "fe09_robustness")
+```
+
+## 進入和離開的效果一樣嗎？
+
+FE 假設「進入」和「離開」的效果大小相同、方向相反。這裡改用相鄰兩次觀察的差分：$\Delta Y$ 對「進入」「離開」兩個虛擬變數迴歸，對照組是兩期都通勤的人（兩期都在家的人也留著，代表留在 WFH 的時間趨勢）。若效果對稱，「進入」應為正、「離開」應為負，且大小相近。
+
+```{r fd}
+fd <- base |> arrange(id, year) |> group_by(id) |>
+  mutate(across(all_of(names(y_well)), ~ .x - lag(.x), .names = "d_{.col}"),
+         d_married = married - lag(married), d_nchild = nchild - lag(nchild),
+         d_kid = kid_u6 - lag(kid_u6), d_lp = live_parent - lag(live_parent),
+         prev = lag(wfh)) |> ungroup() |>
+  filter(!is.na(prev)) |>
+  mutate(enter = as.integer(prev == 0 & wfh == 1), leave = as.integer(prev == 1 & wfh == 0),
+         stay_wfh = as.integer(prev == 1 & wfh == 1))
+bind_rows(lapply(names(y_well), function(y) {
+  m <- feols(as.formula(paste0("d_", y, " ~ enter + leave + stay_wfh + d_married + d_nchild + d_kid + d_lp | year")),
+             data = fd, cluster = ~id)
+  e <- coef_of(m, "enter"); l <- coef_of(m, "leave")
+  dd <- fd[!is.na(fd[[paste0("d_", y)]]), ]
+  data.frame(結果變數 = y_well[[y]], 進入WFH = txt(e), 離開WFH = txt(l),
+             進入次數 = sum(dd$enter), 離開次數 = sum(dd$leave))
+})) |> save_tab("fe10_enter_leave")
+```
+
+## 事前趨勢（placebo 與 event study）
+
+- **Placebo**：把「下一期的 WFH」放進模型。如果是 WFH 造成改變，下一期的 WFH 不該影響這一期的 $Y$；係數顯著代表進入 WFH 之前就已經不同（反向因果或事前趨勢）。
+- **Event study**：只用「第一次觀察時通勤、之後進入 WFH」的人和一直通勤的人，用 Sun & Abraham (2021) 的估計式，以進入前一期（−2 年）為基準。
+
+```{r placebo}
+pl <- base |> filter(!is.na(wfh_next))
+bind_rows(lapply(names(y_well), function(y) {
+  m <- fit(y, paste("wfh + wfh_next +", x_t, "| id + year + region"), pl)
+  data.frame(結果變數 = y_well[[y]], 這一期WFH = txt(coef_of(m, "wfh")),
+             下一期WFH_placebo = txt(coef_of(m, "wfh_next")), 觀察值 = nobs(m))
+})) |> save_tab("fe11_placebo")
+```
+
+```{r event}
+first <- base |> arrange(id, year) |> group_by(id) |>
+  summarise(first_wfh = first(wfh), cohort = ifelse(any(wfh == 1), min(year[wfh == 1]), 10000L), .groups = "drop")
+ev <- base |> left_join(first, by = "id") |> filter(first_wfh == 0)
+ev_fit <- lapply(names(y_well), function(y) {
+  feols(as.formula(paste(y, "~ sunab(cohort, year, ref.p = -2) +", x_t, "| id + year + region")),
+        data = ev, cluster = ~id)
+})
+names(ev_fit) <- names(y_well)
+ev_tab <- bind_rows(lapply(names(ev_fit), function(y) {
+  ct <- as.data.frame(coeftable(ev_fit[[y]]))
+  ct <- ct[grepl("^year::", rownames(ct)), ]
+  data.frame(y = y, rel = as.numeric(sub("year::", "", rownames(ct))), b = ct[, 1], se = ct[, 2], p = ct[, 4])
+}))
+ev_show <- ev_tab |> filter(rel >= -4, rel <= 4) |>
+  mutate(結果變數 = y_well[y], 進入後年數 = rel, 係數 = cell(b, se, p)) |>
+  select(結果變數, 進入後年數, 係數) |> pivot_wider(names_from = 進入後年數, values_from = 係數)
+save_tab(as.data.frame(ev_show), "fe12_event_study")
+
+save_plot("fe_fig3_event_study", 8, 5.2, function() {
+  op <- par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.6, 1), cex = .82); on.exit(par(op))
+  for (y in names(y_well)) {
+    e <- ev_tab[ev_tab$y == y & ev_tab$rel >= -4 & ev_tab$rel <= 4, ]
+    e <- rbind(e, data.frame(y = y, rel = -2, b = 0, se = 0, p = NA)); e <- e[order(e$rel), ]
+    plot(e$rel, e$b, ylim = range(c(e$b - 1.96 * e$se, e$b + 1.96 * e$se)), type = "n", bty = "n",
+         xlab = "Years relative to entering WFH", ylab = "Estimate", main = y_en[[y]], xaxt = "n")
+    axis(1, at = e$rel); abline(h = 0, col = "grey55"); abline(v = -1, lty = 2, col = "grey70")
+    segments(e$rel, e$b - 1.96 * e$se, e$rel, e$b + 1.96 * e$se, col = col_a, lwd = 2)
+    lines(e$rel, e$b, col = col_a); points(e$rel, e$b, pch = 19, col = col_a, cex = 1.1)
+  }
+})
+```
+
+![](table/fe_fig3_event_study.png)
+
+# Channel 分析
+
+Channel 分三步看：
+
+1. **WFH 有沒有改變這個中介變數？** 用同樣的 FE 模型，把中介變數當 $Y$。
+2. **中介變數改變時，幸福感有沒有跟著變？** FE 下幸福感對中介變數迴歸。
+3. **加入中介變數後，WFH 的係數縮小多少？** 差距就是「間接效果」的估計，用 cluster bootstrap 算 95% 信賴區間。
+
+另外用**異質性**間接檢驗：如果 channel 是通勤，原本通勤長的人應該受益較多；如果是家庭負擔，有小孩的人應該受益較多。
+
+重要限制：中介分析要假設中介變數本身沒有內生性，所以第 3 步只能當**描述**，不能說成因果機制。
+
+## 第一步：WFH 改變了什麼？
+
+```{r ch-setup}
+chans <- c(commute_min_w = "每日通勤（分鐘）", hours_w = "每週工時（小時）", hw_w = "每週家務（小時）",
+           tutor_w = "每週陪子女唸書（小時）", ln_inc = "ln 月收入", health = "自評健康 (1–5)")
+ch_en <- c(commute_min_w = "Daily commute (min)", hours_w = "Weekly work hours", hw_w = "Weekly housework",
+           tutor_w = "Tutoring children", ln_inc = "Log monthly income", health = "Self-rated health")
+
+step1 <- bind_rows(lapply(names(chans), function(m) {
+  d <- base[!is.na(base[[m]]), ]
+  o <- coef_of(fit(m, "wfh + female + age + I(age^2) | year + region", d[!is.na(d$female), ]))
+  f <- coef_of(fit(m, paste("wfh +", x_t, "| id + year + region"), d))
+  fm <- coef_of(fit(m, paste("wfh +", x_t, "+ female:wfh | id + year + region"), d[!is.na(d$female), ]))
+  fw <- coef_of(fit(m, paste("wfh +", x_t, "+ female:wfh | id + year + region"), d[!is.na(d$female), ]), "wfh:female")
+  data.frame(m = m, 中介變數 = chans[[m]], 通勤者平均 = round(mean(d[[m]][d$wfh == 0]), 2),
+             `混合OLS` = txt(o), `FE＋時變控制` = txt(f), `女性額外差異` = txt(fw), 觀察值 = f$n,
+             Switcher = n_sw(d, m), b = f$b, se = f$se, sd = sd(d[[m]]), check.names = FALSE)
+}))
+save_tab(select(step1, -m, -b, -se, -sd), "fe13_channel_step1")
+```
+
+```{r fig-ch}
+save_plot("fe_fig4_channels", 7.2, 3.8, function() {
+  s <- step1[nrow(step1):1, ]; n <- nrow(s); b <- s$b / s$sd; e <- s$se / s$sd
+  op <- par(mar = c(4.5, 11, 3, 1), cex = .85); on.exit(par(op))
+  plot(NA, xlim = range(c(b - 1.96 * e, b + 1.96 * e, 0)), ylim = c(.5, n + .5), yaxt = "n", ylab = "", bty = "n",
+       xlab = "Effect of WFH on the channel, in SD (FE with controls)", main = "Step 1: what changes when people move to WFH?")
+  abline(v = 0, col = "grey55"); axis(2, at = 1:n, labels = ch_en[s$m], las = 1, tick = FALSE)
+  segments(b - 1.96 * e, 1:n, b + 1.96 * e, 1:n, col = col_a, lwd = 2); points(b, 1:n, pch = 19, col = col_a, cex = 1.2)
+})
+```
+
+![](table/fe_fig4_channels.png)
+
+## 第二步：中介變數和幸福感的關係
+
+**表：FE 下，幸福感對中介變數的係數。** 模型同時放 WFH。工時每 10 小時、家務每 10 小時、通勤每 60 分鐘換算，方便閱讀。
+
+```{r ch-step2}
+scale_ch <- c(commute_min_w = 60, hours_w = 10, hw_w = 10, tutor_w = 10, ln_inc = 1, health = 1)
+unit_ch <- c(commute_min_w = "每 60 分鐘", hours_w = "每 10 小時", hw_w = "每 10 小時",
+             tutor_w = "每 10 小時", ln_inc = "每 1 單位", health = "每 1 分")
+step2 <- bind_rows(lapply(names(chans), function(m) {
+  r <- sapply(names(y_well), function(y) {
+    d <- base[!is.na(base[[m]]) & !is.na(base[[y]]), ]
+    d$mm <- d[[m]] / scale_ch[[m]]
+    txt(coef_of(fit(y, paste("mm + wfh +", x_t, "| id + year + region"), d), "mm"))
+  })
+  cbind(data.frame(中介變數 = chans[[m]], 單位 = unit_ch[[m]]), t(r))
+}))
+names(step2)[3:6] <- y_well
+save_tab(step2, "fe14_channel_step2")
+```
+
+## 第三步：間接效果
+
+每一列都用同一群人比較「不放中介」與「放中介」的 WFH 係數。間接效果 = 不放 − 放。信賴區間用 300 次 cluster bootstrap（抽人，不抽觀察值）。陪子女唸書只有部分人有資料，不放這個表。
+
+```{r ch-step3, cache=TRUE, dependson=c("build","ch-setup")}
+med_est <- function(d, y, m) {
+  a <- feols(as.formula(paste(y, "~ wfh +", x_t, "| boot_id + year + region")), data = d, notes = FALSE)
+  b <- feols(as.formula(paste(y, "~ wfh +", m, "+", x_t, "| boot_id + year + region")), data = d, notes = FALSE)
+  c(total = unname(coef(a)["wfh"]), direct = unname(coef(b)["wfh"]))
+}
+med_ch <- c("commute_min_w", "hours_w", "hw_w", "ln_inc", "health")
+step3 <- bind_rows(lapply(names(y_well), function(y) bind_rows(lapply(med_ch, function(m) {
+  d <- base[complete.cases(base[, c(y, m)]), ]; d$boot_id <- d$id
+  e <- med_est(d, y, m)
+  ids <- split(seq_len(nrow(d)), d$id); nid <- length(ids)
+  boot <- replicate(300, {
+    pick <- sample(nid, nid, replace = TRUE)
+    rows <- unlist(ids[pick], use.names = FALSE)
+    dd <- d[rows, ]; dd$boot_id <- rep(seq_len(nid), lengths(ids[pick]))
+    r <- tryCatch(med_est(dd, y, m), error = function(e) c(NA, NA)); r[1] - r[2]
+  })
+  ci <- quantile(boot, c(.025, .975), na.rm = TRUE)
+  data.frame(結果變數 = y_well[[y]], 中介變數 = chans[[m]], 總係數 = round(e[1], 3), 放入中介後 = round(e[2], 3),
+             間接效果 = round(e[1] - e[2], 3), CI下界 = round(ci[1], 3), CI上界 = round(ci[2], 3),
+             顯著 = ifelse(ci[1] > 0 | ci[2] < 0, "是", "否"), 觀察值 = nrow(d))
+}))))
+rownames(step3) <- NULL
+save_tab(step3, "fe15_channel_step3")
+```
+
+## 工作家庭衝突當 channel
+
+衝突題只有 2020、2024，所以用三種方式看：2024 橫斷面（WFH 人數最多）、2020–2024 的 FE，以及衝突和幸福感在 FE 下的關係。
+
+```{r ch-conflict}
+conf_med <- function(df, rhs_fe, lab) {
+  bind_rows(lapply(names(y_well), function(y) {
+    d <- df[complete.cases(df[, c(y, "wfc")]), ]
+    a <- coef_of(fit(y, paste("wfh +", rhs_fe), d))
+    b_m <- fit(y, paste("wfh + wfc +", rhs_fe), d)
+    b <- coef_of(b_m); cc <- coef_of(b_m, "wfc")
+    data.frame(設定 = lab, 結果變數 = y_well[[y]], 不放衝突 = txt(a), 放入衝突後 = txt(b), 衝突的係數 = txt(cc),
+               差距 = round(a$b - b$b, 3), 觀察值 = b$n, 在家工作或Switcher = NA)
+  }))
+}
+c24 <- base |> filter(year == 2024, !is.na(female), !is.na(edu))
+c2 <- conf_df |> group_by(id) |> filter(sum(!is.na(wfc)) == 2) |> ungroup()
+tab_cc <- bind_rows(
+  conf_med(c24, "female + age + I(age^2) | edu + region", "2024 橫斷面"),
+  conf_med(conf_df, paste(x_t, "| id + year + region"), "2020–2024 FE"))
+tab_cc$在家工作或Switcher <- c(rep(sum(c24$wfh[!is.na(c24$wfc)]), 4), sapply(names(y_well), function(y) n_sw(conf_df[!is.na(conf_df$wfc), ], y)))
+save_tab(tab_cc, "fe16_channel_conflict")
+```
+
+## 異質性：誰受益比較多？
+
+每一格是交乘項 `WFH × 分組`，以及「分組 = 1 的人」的 WFH 總效果。設定同主要 FE。
+
+- **女性**、**有 12 歲以下小孩**、**受僱者**：看家庭負擔與就業類型。
+- **原本通勤長**：在通勤期間的平均通勤時間高於中位數；只用曾經通勤的人。
+
+```{r hetero}
+cm <- base |> filter(wfh == 0, !is.na(commute_min_w)) |> group_by(id) |>
+  summarise(avg_com = mean(commute_min_w), .groups = "drop")
+med_c <- median(cm$avg_com)
+het_df <- base |> left_join(cm, by = "id") |> mutate(long_com = as.integer(avg_com > med_c))
+
+het <- function(v, lab, df) {
+  bind_rows(lapply(names(y_well), function(y) {
+    d <- df[!is.na(df[[y]]) & !is.na(df[[v]]), ]
+    d$z <- d[[v]]
+    rhs <- if (v %in% c("female", "long_com")) "wfh + wfh:z" else "wfh + wfh:z + z"
+    m <- fit(y, paste(rhs, "+", x_t, "| id + year + region"), d)
+    i <- coef_of(m, "wfh:z"); b0 <- coef_of(m, "wfh")
+    vc <- vcov(m); tot <- i$b + b0$b
+    se <- sqrt(vc["wfh", "wfh"] + vc["wfh:z", "wfh:z"] + 2 * vc["wfh", "wfh:z"])
+    data.frame(分組 = lab, 結果變數 = y_well[[y]], `分組=0 的 WFH` = txt(b0), `交乘項` = txt(i),
+               `分組=1 的 WFH` = cell(tot, se, 2 * pnorm(-abs(tot / se))),
+               `分組=1 Switcher` = n_sw(d[d$z == 1, ], y), check.names = FALSE)
+  }))
+}
+het_tab <- bind_rows(het("female", "女性", het_df), het("kid_u12", "有 12 歲以下小孩", het_df),
+                     het("employee", "受僱者", het_df), het("long_com", "原本通勤長", het_df))
+save_tab(het_tab, "fe17_heterogeneity")
+```
+
+# 結果解讀
+
+以下數字都來自上面的表（`table/fe06`–`fe17`）。
+
+## 一句話結論
+
+**橫斷面看到的「在家工作的人比較幸福」，在追蹤同一個人之後幾乎消失。** 比較合理的解讀是：原本就比較幸福、工作比較滿意的人比較常在家工作，而不是在家工作讓人變幸福。
+
+## 主要結果
+
+| 結果 | 混合 OLS | FE＋時變控制 | FE 的 95% 信賴區間 |
+|---|---|---|---|
+| 快樂程度 (1–7) | +0.118*** | −0.013 | −0.101 到 +0.075 |
+| 生活品質 (1–7) | +0.061 | −0.027 | −0.119 到 +0.065 |
+| 工作滿意度 (1–4) | +0.092*** | +0.020 | −0.025 到 +0.065 |
+| 家庭生活滿意度 (1–4) | +0.038** | −0.010 | −0.055 到 +0.035 |
+
+- **這不是單純的「檢定力不足」**：約 590 位 switcher 讓區間夠窄。快樂程度和工作滿意度的區間上限，都低於混合 OLS 的估計值，所以 FE 排除了橫斷面那麼大的效果。第二輪 PSM 的快樂程度 +0.365 也遠高於這個上限。
+- **但也不能說效果一定是 0**：區間仍容許很小的正效果或負效果。
+- **工作變數不影響結論**：放入就業類型、行業、收入、工時後，係數仍接近 0（`fe08`）。在 FE 下，bad control 的爭議對這個結論不重要。
+
+## 家庭衝突
+
+- 只有 2020、2024 兩期，switcher 只有 113 人，所以信賴區間寬。
+- 工作→家庭衝突指數 −0.117，不顯著；混合 OLS 是 −0.177***。
+- **「上班太累」−0.245\*** 是唯一接近顯著的項目（p < .10），方向也和 OLS、PSM 一致。這是整份分析裡最值得保留的線索，但證據強度不高。
+- 其他三題都接近 0，所以不能說 WFH 減少家庭衝突，最多只能說「可能減少下班後的疲勞」。
+
+## 為什麼換狀態的人不一定是「公司讓員工遠距」
+
+- 進入 WFH 時，有 **31.7%** 同時換了公司（一直通勤者是 19.0%），**33.0%** 同時改變就業類型。
+- 進入 WFH 的人中，**21.9%** 是從受僱者變成自營者；前一期 61.4% 是受僱者，這一期只剩 35.2%。
+- 所以很多「進入 WFH」其實是**離開公司、在家做生意**。第一輪的問題二在 panel 裡也看得到，只是從「人的差異」變成「換工作」。
+- 限制在同一份工作內時（396 位 switcher），幸福感仍然沒有上升，快樂程度甚至是 −0.092\*（`fe09`）。所以效果消失不是換工作造成的。
+- 一直是受僱者（169 位 switcher）的結果也接近 0，只有家庭生活滿意度 −0.087\*\*。這群人才最接近「公司允許在家工作」，而他們也沒有變幸福。
+
+## 事前趨勢與動態
+
+- **Placebo 通過**：下一期的 WFH 對這一期的幸福感沒有顯著影響（`fe11`），沒有看到進入前就先上升的跡象。
+- **Event study 沒有事前趨勢**，進入前 4 年的係數都不顯著（`fe12`、圖 3）。
+- **進入後的結果不一致**：快樂程度在 4 年後是 −0.240\*\*，家庭生活滿意度卻是 +0.152\*\*\*。差分表也顯示家庭滿意度進入時 +0.071\*\*，但離開時沒有下降（`fe10`）。
+- 這些和「一直是受僱者」的 −0.087\*\* 方向相反，加上這裡做了很多次檢定，所以**不要把任何單一顯著結果當成發現**。家庭生活滿意度目前只能說是混合的。
+- 拿掉疫情的 2020 一期，結論不變（`fe09`）。
+
+## Channel：WFH 實際改變了什麼
+
+| 中介變數 | FE 下的變化 | 判斷 |
+|---|---|---|
+| 每日通勤 | −33.3 分鐘*** | 最大的改變；但在家工作者通勤被編碼為 0，部分是定義使然 |
+| 每週家務 | +0.84 小時*** | 明確增加，約多 14% |
+| ln 月收入 | −0.063** | 收入約少 6% |
+| 每週工時 | −0.58 小時 | 不顯著 |
+| 陪子女唸書 | +0.12 小時 | 不顯著 |
+| 自評健康 | +0.015 | 不顯著 |
+
+**可以這樣理解**：假設每週通勤五天，省下約 2.8 小時，其中約 0.8 小時變成家務，工時和陪讀沒有明顯增加。WFH 帶來的不是純粹的好處，而是**有得有失**：省下通勤，但多做家務、收入略低。這可能是淨效果接近 0 的原因之一，不過這是推論，資料無法直接驗證。
+
+## Channel：這些改變有傳到幸福感嗎？
+
+- **第二步**：收入和健康與幸福感關係最強；工時增加時快樂較低；家務和通勤與幸福感幾乎沒有關係（`fe14`）。
+- **第三步**：間接效果都非常小（`fe15`）。只有收入在三個結果上顯著，大小約 −0.004 到 −0.008，方向是「WFH 收入較低 → 幸福感略低」，實質上可以忽略。
+- 因為總效果本來就接近 0，**現在沒有「效果」可以解釋**。Channel 的結果比較適合說成「WFH 改變了時間和收入，但這些改變沒有累積成幸福感的變化」，而不是「找到了機制」。
+
+## 工作家庭衝突當 channel
+
+- 衝突和幸福感的關係很強：FE 下衝突指數每多 1 分，快樂程度少 0.225\*\*\*（`fe16`）。
+- 但 WFH 沒有顯著降低衝突指數，所以這條路傳不過去。放入衝突後，FE 的 WFH 係數只變動 0.005–0.026。
+- 2024 橫斷面下，放入衝突會讓快樂程度係數從 +0.352 降到 +0.271，看起來能解釋約 23%。但 FE 不支持，所以這可能仍是選擇效果。
+
+## 誰比較受益？
+
+- 女性、有 12 歲以下小孩的人，和其他人沒有顯著差異（`fe17`）。這不支持「WFH 主要幫助家庭負擔重的人」。
+- **原本通勤長的人**，快樂程度的交乘項 +0.172\*，這和通勤 channel 方向一致，但總效果 +0.104 不顯著，只能算微弱線索。
+- 受僱者的家庭生活滿意度交乘項 −0.093\*\*，受僱者 WFH 的總效果 −0.070\*。方向和預期相反，一個可能是在家工作讓工作與家庭界線變模糊，但這只是假說。
+
+## 限制
+
+1. **WFH 的定義**：是通勤題的「在住處工作」，不等於遠距上班，也不是彈性工時。真正的工作彈性題只有 2024 有，無法做 FE。
+2. **衡量誤差**：通勤題若有填答誤差，FE 會把係數壓向 0。同一份工作內的結果可以部分檢查，但無法完全排除。
+3. **FE 不解決隨時間變動的內生性**：例如生小孩、換工作或健康變差，可能同時改變 WFH 和幸福感。
+4. **只看有工作的人**：離開勞動市場的人不在樣本內。
+5. **調查間隔兩年**：看不到剛開始 WFH 時的短期效果；家務和收入的題目也和當期 WFH 有時間落差。
+6. **中介分析是描述性的**：要假設中介變數本身沒有內生性。
+7. **多重檢定**：表很多，零星出現 \* 或 \*\* 是可以預期的。
+
+```{r session}
+sessionInfo()
+```

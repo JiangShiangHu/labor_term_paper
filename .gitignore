@@ -344,3 +344,19 @@ output/*
 .Rproj.user/
 # macOS
 .DS_Store
+
+## ---- 第一輪／第二輪 ----
+# 表格 CSV 與 Second_round/table/ 不進 git：數字與圖都收在討論文件 PDF 裡
+*.csv
+Second_round/table/
+# 我們自己產生的 tex 都不推（根目錄的 paper／slides tex 照常追蹤）
+doc/*.tex
+First_round/**/*.tex
+Second_round/**/*.tex
+# 第一輪講稿 PDF 不推，只推 Second_round 的討論文件 PDF
+First_round/output/*.pdf
+# knit 產生的 html 與快取、Keynote 討論稿
+*.html
+*_cache/
+*_files/
+*.key
