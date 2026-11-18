@@ -29,7 +29,8 @@ dir.create(OUT, showWarnings = FALSE)
 
 1. **重跑 PSM**：配對變數改成性別、年齡（含平方）、教育、居住地區，並和第一輪比較。
 2. **跑基礎 OLS**：不放工作變數（避免 bad control），另外用一張 appendix 表看放進去會怎樣。
-3. **Appendix：就業類型比較**：因為在家工作者多半是自營者，所以分組比較受僱者與自營者。
+3. **性別差異**：在 OLS 和 PSM 配對後的樣本裡加入 WFH × 女性，看男女是否不同。
+4. **Appendix：就業類型比較**：因為在家工作者多半是自營者，所以分組比較受僱者與自營者。
 
 所有結果仍是**相關，不是因果**；所有比例都是**未加權**。圖和表都存到 `Second_round/table/`。
 
@@ -424,6 +425,53 @@ save_plot("fig4_ols_psm_sample2", 7.5, 6, plot_forest(ols_b, att_b, "Sample 2: O
 
 ![](table/fig4_ols_psm_sample2.png)
 
+# 性別差異：WFH × 女性
+
+想知道在家工作對男性和女性的關聯是否不同。因為在家工作的人數不多（樣本二只有一百多人），分成男、女兩個樣本各跑一次會讓每組更不精確，所以用**交乘項**：同一條迴歸裡放 WFH、女性、WFH × 女性。
+
+$$Y_i = \alpha + \beta_1 WFH_i + \beta_2 (WFH_i \times Female_i) + \gamma X_i + \varepsilon_i$$
+
+- **男性的 WFH 係數** = $\beta_1$；**女性的 WFH 係數** = $\beta_1 + \beta_2$，標準誤由兩個係數的變異數與共變數算出；**女 − 男** = $\beta_2$，也就是交乘項。
+- **OLS**：$X_i$ 和基礎 OLS 欄 (2) 相同（女性、年齡、年齡平方、教育、居住地區），樣本也相同；robust 標準誤。
+- **PSM 後**：只用配對成功的人（第二輪配對），迴歸 $Y$ 對 WFH、女性、WFH × 女性，不再加其他控制（平衡由配對處理）；標準誤 cluster 在配對組。配對時沒有要求同性別，所以一對裡可能一男一女，這不影響交乘項的解讀。
+- 表上 `WFH 男`、`WFH 女` 是該樣本中在家工作的男性、女性人數，人數少的格子要小心解讀。
+
+```{r gender-fn}
+gender_row <- function(m, wfh_n, method, y, ys) {
+  ct <- coeftable(m); vc <- vcov(m)
+  b1 <- ct["wfh", 1]; b2 <- ct["wfh:female", 1]
+  se_f <- sqrt(vc["wfh", "wfh"] + vc["wfh:female", "wfh:female"] + 2 * vc["wfh", "wfh:female"])
+  data.frame(結果變數 = ys[[y]], 方法 = method,
+             男性的WFH係數 = sprintf("%s (%.3f)", est_txt(b1, ct["wfh", 4]), ct["wfh", 2]),
+             女性的WFH係數 = sprintf("%s (%.3f)", est_txt(b1 + b2, 2 * pnorm(-abs((b1 + b2) / se_f))), se_f),
+             `女−男（交乘項）` = sprintf("%s (%.3f)", est_txt(b2, ct["wfh:female", 4]), ct["wfh:female", 2]),
+             N = nobs(m), WFH男 = wfh_n[1], WFH女 = wfh_n[2], check.names = FALSE)
+}
+
+gender_tab <- function(m, ys) {
+  bind_rows(lapply(names(ys), function(y) {
+    dy <- m$df[!is.na(m$df[[y]]), ]
+    o <- feols(as.formula(paste(y, "~ wfh + wfh:female +", ctrl)), data = dy, vcov = "hetero")
+    mt <- dy[!is.na(dy$pair), ]
+    p <- feols(as.formula(paste(y, "~ wfh + female + wfh:female")), data = mt, cluster = ~pair)
+    n_of <- function(df) c(sum(df$wfh == 1 & df$female == 0), sum(df$wfh == 1 & df$female == 1))
+    rbind(gender_row(o, n_of(dy), "OLS", y, ys), gender_row(p, n_of(mt), "PSM 後", y, ys))
+  }))
+}
+```
+
+**表：樣本一，男性與女性的 WFH 係數。**
+
+```{r gender-a}
+save_tab(gender_tab(m_a, y_s1), "15_gender_sample1")
+```
+
+**表：樣本二，男性與女性的 WFH 係數。**
+
+```{r gender-b}
+save_tab(gender_tab(m_b, y_s2), "16_gender_sample2")
+```
+
 # Appendix A：如果放進工作變數
 
 老師提醒工作變數可能是 **bad control**：在家工作可能影響收入、工時，甚至就業類型本身。這張表只用來看放進去之後係數變多少，**不是主要結果**。
@@ -587,6 +635,8 @@ nchild_smd <- bal_b$smd_after[bal_b$變數 == "nchild"]
 3. **PSM 仍沒有解決就業類型**：配對後樣本一受僱者比例的 SMD 還有 `r round(emp_smd, 2)`，所以合併樣本的 ATT 仍混有自營與受僱的差異。
 4. **工作變數會改變結論**：Appendix A 中，工作→家庭衝突的係數放入工作變數後明顯變小，但這個變化不能直接解讀，因為工作變數可能是 bad control，也可能是真正的混淆因子。
 5. **分組結果檢定力低**：受僱者在家工作只有約 50 人，分組 PSM 的配對後最大 SMD 也偏高；自營與受僱的差異都不顯著，不代表兩組真的相同。
+
+6. **性別沒有顯著差異**：OLS 和 PSM 配對後的樣本裡，所有 WFH × 女性的交乘項都不顯著（`15_gender_sample1`、`16_gender_sample2`）。在家工作的男女各只有幾十到一百多人，所以只能說資料分不出男女差異，不能說男女一定一樣。
 
 ```{r session}
 sessionInfo()

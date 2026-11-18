@@ -30,7 +30,9 @@ set.seed(20261102)
 - **資料**：PSFD RR2016、RR2018、RR2020、RR2022、RR2024，共五期。
 - **模型**（$i$ 是人，$t$ 是調查年）：
 
-$$Y_{it} = \alpha_i + \lambda_t + \beta\, WFH_{it} + \gamma X_{it} + \varepsilon_{it}$$
+$$Y_{it} = \alpha_i + \lambda_t + \rho_{r(it)} + \beta\, WFH_{it} + \gamma X_{it} + \varepsilon_{it}$$
+
+  $\alpha_i$、$\lambda_t$、$\rho_{r(it)}$ 分別是個人、年度、居住地區的固定效果。
 
 - 標準誤 cluster 在個人層級。$\beta$ 只靠「WFH 狀態改變過的人」（switcher）估計。
 - 所有比例都是**未加權**。圖和表都存到 `Second_round/table/`，檔名以 `fe` 開頭。
@@ -319,9 +321,13 @@ n_sw <- function(df, y, x = "wfh") {
   df |> group_by(id) |> summarise(s = n_distinct(.data[[x]]), .groups = "drop") |> summarise(sum(s == 2)) |> pull()
 }
 
+# fixest 會自動丟掉只有一筆觀察的人（singleton，對 FE 沒有資訊）。
+# 先自己丟掉，混合 OLS 和 FE 才會真的是同一批觀察值。
+no_single <- function(d) d |> group_by(id) |> filter(n() >= 2) |> ungroup()
+
 fe_tab <- function(df, ys) {
   bind_rows(lapply(names(ys), function(y) {
-    d <- df[!is.na(df[[y]]) & !is.na(df$female) & !is.na(df$edu), ]
+    d <- no_single(df[!is.na(df[[y]]) & !is.na(df$female) & !is.na(df$edu), ])
     o <- coef_of(fit(y, paste("wfh + female + age + I(age^2) | year + edu + region"), d))
     a <- coef_of(fit(y, "wfh | id + year", d))
     b <- coef_of(fit(y, paste("wfh +", x_t, "| id + year + region"), d))
@@ -338,7 +344,7 @@ main <- fe_tab(base, y_well)
 - 欄 (1) 混合 OLS：加人口控制與年固定效果，用來和 FE 比較。
 - 欄 (2) FE：只有個人與年固定效果。
 - 欄 (3) FE＋時變控制（**主要設定**）：加年齡平方、已婚、子女數、6 歲以下子女、與父母同住、居住地區。線性年齡被個人＋年固定效果吸收；性別不隨時間變，也被吸收。**不放工作變數。**
-- 三欄用同一群人。括號內是 cluster 在個人層級的標準誤。
+- 三欄用同一群人：結果變數、控制變數都有資料，而且**至少有兩筆觀察**的人。只有一筆的人（singleton）在 FE 下完全被個人固定效果吸收，fixest 會自動丟掉；這裡先丟掉，混合 OLS 才會和 FE 用同一批觀察值。括號內是 cluster 在個人層級的標準誤。
 
 **表：幸福感對 WFH。**
 
@@ -375,6 +381,36 @@ conf_main <- fe_tab(conf_df, y_conf)
 save_tab(show(conf_main), "fe07_main_conflict")
 ```
 
+## Switcher 怎麼算（主表實際用到的人）
+
+前面 `fe03` 只看通勤題。這裡改用主表**實際進入迴歸**的觀察值（結果變數、控制變數都有資料），一個結果一列：
+
+- **觀察值**：人 × 年的筆數。**人數**：這些觀察值屬於幾個人。
+- **至少兩筆的人**：在這個結果的樣本裡至少出現兩次的人。只有一筆的人在 FE 下完全被個人固定效果吸收，對 $\beta$ 沒有貢獻。
+- **Switcher（人）**：各期 WFH 不全相同的人，**以人計算**。FE 的 $\beta$ 只靠這些人。
+- **轉換次數**：同一個人相鄰兩次觀察之間 WFH 改變的次數（進入＋離開），**以事件計算**。一個 switcher 可能轉換不只一次。
+- **相鄰觀察組數**：所有「同一人相鄰兩次觀察」的組數，是轉換次數的分母。
+
+```{r switcher-detail}
+sw_detail <- function(df, ys, label) {
+  bind_rows(lapply(names(ys), function(y) {
+    d <- df[!is.na(df[[y]]) & !is.na(df$female) & !is.na(df$edu), ] |> arrange(id, year)
+    per <- d |> group_by(id) |> summarise(n = n(), s = n_distinct(wfh), f = first(female), .groups = "drop")
+    pr <- d |> group_by(id) |> mutate(prev = lag(wfh)) |> ungroup() |> filter(!is.na(prev))
+    data.frame(樣本 = label, 結果變數 = ys[[y]], 觀察值 = nrow(d), 人數 = nrow(per),
+               至少兩筆的人 = sum(per$n >= 2), `Switcher（人）` = sum(per$s == 2),
+               `Switcher / 人數` = pct(mean(per$s == 2)),
+               `Switcher / 至少兩筆` = pct(sum(per$s == 2) / sum(per$n >= 2)),
+               男性Switcher = sum(per$s == 2 & per$f == 0), 女性Switcher = sum(per$s == 2 & per$f == 1),
+               進入次數 = sum(pr$prev == 0 & pr$wfh == 1), 離開次數 = sum(pr$prev == 1 & pr$wfh == 0),
+               相鄰觀察組數 = nrow(pr), `轉換次數 / 相鄰組數` = pct(mean(pr$prev != pr$wfh)),
+               check.names = FALSE)
+  }))
+}
+bind_rows(sw_detail(base, y_well, "五期（幸福感）"), sw_detail(conf_df, y_conf, "2020、2024（衝突）")) |>
+  save_tab("fe18_switcher_detail")
+```
+
 # 穩健性
 
 ## 放進工作變數（bad control 檢查）
@@ -400,7 +436,9 @@ bind_rows(lapply(names(y_well), function(y) {
 - **拿掉 2020**：疫情那一期可能不尋常。
 
 ```{r fe-robust}
-stable <- base |> group_by(id) |>
+# 和主表同一群人：主表另外要求性別、教育有資料（混合 OLS 要用）
+base_fe <- base |> filter(!is.na(female), !is.na(edu))
+stable <- base_fe |> group_by(id) |>
   mutate(all_emp = all(emp3 %in% "受僱者"), all_self = all(emp3 %in% "自營老闆合夥")) |> ungroup()
 rob <- function(df, label, fe = "id + year + region") {
   bind_rows(lapply(names(y_well), function(y) {
@@ -413,13 +451,13 @@ rob <- function(df, label, fe = "id + year + region") {
                b = if (is.null(r)) NA else r$b, se = if (is.null(r)) NA else r$se, sd_y = sd(d[[y]]), yv = y)
   }))
 }
-base2 <- base |> mutate(idspell = paste(id, spell))
+base2 <- base_fe |> mutate(idspell = paste(id, spell))
 rob_all <- bind_rows(
-  rob(base, "主要設定"),
+  rob(base_fe, "主要設定"),
   rob(base2, "同一份工作內", "idspell + year + region"),
   rob(filter(stable, all_emp), "一直是受僱者"),
   rob(filter(stable, all_self), "一直是自營者"),
-  rob(filter(base, year != 2020), "拿掉 2020"))
+  rob(filter(base_fe, year != 2020), "拿掉 2020"))
 save_tab(select(rob_all, 設定, 結果變數, 係數, 觀察值, Switcher), "fe09_robustness")
 ```
 
@@ -516,8 +554,8 @@ ch_en <- c(commute_min_w = "Daily commute (min)", hours_w = "Weekly work hours",
            tutor_w = "Tutoring children", ln_inc = "Log monthly income", health = "Self-rated health")
 
 step1 <- bind_rows(lapply(names(chans), function(m) {
-  d <- base[!is.na(base[[m]]), ]
-  o <- coef_of(fit(m, "wfh + female + age + I(age^2) | year + region", d[!is.na(d$female), ]))
+  d <- no_single(base[!is.na(base[[m]]) & !is.na(base$female), ])
+  o <- coef_of(fit(m, "wfh + female + age + I(age^2) | year + region", d))
   f <- coef_of(fit(m, paste("wfh +", x_t, "| id + year + region"), d))
   fm <- coef_of(fit(m, paste("wfh +", x_t, "+ female:wfh | id + year + region"), d[!is.na(d$female), ]))
   fw <- coef_of(fit(m, paste("wfh +", x_t, "+ female:wfh | id + year + region"), d[!is.na(d$female), ]), "wfh:female")
@@ -647,6 +685,42 @@ het_tab <- bind_rows(het("female", "女性", het_df), het("kid_u12", "有 12 歲
 save_tab(het_tab, "fe17_heterogeneity")
 ```
 
+## 性別：WFH × 女性（混合 OLS 與 FE）
+
+和 `second_round.Rmd` 的性別表同一個做法，只是換成 panel。每個結果跑兩條迴歸，都放 WFH 與 WFH × 女性：
+
+- **混合 OLS**：控制女性、年齡、年齡平方，以及年度、教育、地區固定效果（和主表欄 (1) 相同）。
+- **FE**：主設定（個人、年度、地區固定效果，年齡平方與家庭變數）。女性本身不隨時間變，被個人固定效果吸收，但 WFH × 女性會隨 WFH 改變，所以估得出來。
+- 男性的 WFH 係數 = WFH 的係數；女性的 WFH 係數 = WFH ＋ 交乘項；女 − 男 = 交乘項。標準誤都 cluster 在個人。
+- 樣本和主表相同；`Switcher 男／女` 是該結果中換過狀態的男性、女性人數。
+
+```{r gender-fe}
+g_cell <- function(m) {
+  ct <- coeftable(m); vc <- vcov(m)
+  b1 <- ct["wfh", 1]; b2 <- ct["wfh:female", 1]
+  se_f <- sqrt(vc["wfh", "wfh"] + vc["wfh:female", "wfh:female"] + 2 * vc["wfh", "wfh:female"])
+  c(男 = cell(b1, ct["wfh", 2], ct["wfh", 4]),
+    女 = cell(b1 + b2, se_f, 2 * pnorm(-abs((b1 + b2) / se_f))),
+    差 = cell(b2, ct["wfh:female", 2], ct["wfh:female", 4]))
+}
+gender_fe <- function(df, ys) {
+  bind_rows(lapply(names(ys), function(y) {
+    d <- no_single(df[!is.na(df[[y]]) & !is.na(df$female) & !is.na(df$edu), ])
+    o <- g_cell(fit(y, "wfh + wfh:female + female + age + I(age^2) | year + edu + region", d))
+    f <- g_cell(fit(y, paste("wfh + wfh:female +", x_t, "| id + year + region"), d))
+    sw <- d |> group_by(id) |> summarise(s = n_distinct(wfh), f = first(female), .groups = "drop")
+    bind_rows(
+      data.frame(結果變數 = ys[[y]], 方法 = "混合 OLS", 男性的WFH係數 = o[["男"]], 女性的WFH係數 = o[["女"]],
+                 `女−男（交乘項）` = o[["差"]], check.names = FALSE),
+      data.frame(結果變數 = ys[[y]], 方法 = "FE", 男性的WFH係數 = f[["男"]], 女性的WFH係數 = f[["女"]],
+                 `女−男（交乘項）` = f[["差"]], check.names = FALSE)) |>
+      mutate(觀察值 = nrow(d), Switcher男 = sum(sw$s == 2 & sw$f == 0), Switcher女 = sum(sw$s == 2 & sw$f == 1))
+  }))
+}
+save_tab(gender_fe(base, y_well), "fe19_gender_wellbeing")
+save_tab(gender_fe(conf_df, y_conf), "fe20_gender_conflict")
+```
+
 # 結果解讀
 
 以下數字都來自上面的表（`table/fe06`–`fe17`）。
@@ -659,10 +733,10 @@ save_tab(het_tab, "fe17_heterogeneity")
 
 | 結果 | 混合 OLS | FE＋時變控制 | FE 的 95% 信賴區間 |
 |---|---|---|---|
-| 快樂程度 (1–7) | +0.118*** | −0.013 | −0.101 到 +0.075 |
-| 生活品質 (1–7) | +0.061 | −0.027 | −0.119 到 +0.065 |
+| 快樂程度 (1–7) | +0.109** | −0.013 | −0.101 到 +0.075 |
+| 生活品質 (1–7) | +0.052 | −0.027 | −0.119 到 +0.065 |
 | 工作滿意度 (1–4) | +0.092*** | +0.020 | −0.025 到 +0.065 |
-| 家庭生活滿意度 (1–4) | +0.038** | −0.010 | −0.055 到 +0.035 |
+| 家庭生活滿意度 (1–4) | +0.035* | −0.010 | −0.055 到 +0.035 |
 
 - **這不是單純的「檢定力不足」**：約 590 位 switcher 讓區間夠窄。快樂程度和工作滿意度的區間上限，都低於混合 OLS 的估計值，所以 FE 排除了橫斷面那麼大的效果。第二輪 PSM 的快樂程度 +0.365 也遠高於這個上限。
 - **但也不能說效果一定是 0**：區間仍容許很小的正效果或負效果。
@@ -671,7 +745,7 @@ save_tab(het_tab, "fe17_heterogeneity")
 ## 家庭衝突
 
 - 只有 2020、2024 兩期，switcher 只有 113 人，所以信賴區間寬。
-- 工作→家庭衝突指數 −0.117，不顯著；混合 OLS 是 −0.177***。
+- 工作→家庭衝突指數 −0.117，不顯著；混合 OLS 是 −0.175\*\*。「上班太累」的混合 OLS 是 −0.275\*\*\*，和 FE 的 −0.245 差不多大。
 - **「上班太累」−0.245\*** 是唯一接近顯著的項目（p < .10），方向也和 OLS、PSM 一致。這是整份分析裡最值得保留的線索，但證據強度不高。
 - 其他三題都接近 0，所以不能說 WFH 減少家庭衝突，最多只能說「可能減少下班後的疲勞」。
 
@@ -719,6 +793,7 @@ save_tab(het_tab, "fe17_heterogeneity")
 ## 誰比較受益？
 
 - 女性、有 12 歲以下小孩的人，和其他人沒有顯著差異（`fe17`）。這不支持「WFH 主要幫助家庭負擔重的人」。
+- **性別（`fe19`、`fe20`）**：幸福感在混合 OLS 和 FE 下，WFH × 女性都不顯著。家庭衝突的混合 OLS 裡，女性在家工作和較少的工作→家庭衝突關聯較大（交乘項 −0.313\*\*，上班太累 −0.277\*，工作時間太多 −0.342\*\*），但 FE 下全部不顯著，而且女性 switcher 只有 43 人，無法確認。
 - **原本通勤長的人**，快樂程度的交乘項 +0.172\*，這和通勤 channel 方向一致，但總效果 +0.104 不顯著，只能算微弱線索。
 - 受僱者的家庭生活滿意度交乘項 −0.093\*\*，受僱者 WFH 的總效果 −0.070\*。方向和預期相反，一個可能是在家工作讓工作與家庭界線變模糊，但這只是假說。
 
