@@ -145,111 +145,88 @@ in any period, conditional on controls and fixed effects.
 
 \end{frame}
 
+% Needs: \usepackage{graphicx}, \key command, Figure/fig_wfh_share.pdf, Figure/fig_availability.pdf
+ 
+
 \begin{frame}{Panel Study of Family Dynamics (PSFD)}
 \begin{wideitemize}
     \item \textbf{Source:} Institute of Sociology, Academia Sinica (via SRDA)
-    \item \textbf{Design:} \textcolor{Orange}{\textbf{Panel}} of Taiwanese families, re-interviewed every 2 years
-    \begin{itemize}
-        \item Same individuals over time $\rightarrow$ \textcolor{Orange}{\textbf{fixed effects}} feasible
-    \end{itemize}
-    \item \textbf{Waves:} 2014, 2016, 2018, 2020, 2022, 2024
+    \item \textbf{Design:} \key{Panel} of Taiwanese families, re-interviewed every 2 years; 5 waves, 2016--2024
     \item \textbf{Covers:} work arrangements, family relations, well-being
 \end{wideitemize}
-\vspace{0.8em}
+\vspace{0.3em}
 \centering
-\small
-\begin{tabular}{lcccccc}
-\hline
- & 2014 & 2016 & 2018 & 2020 & 2022 & 2024 \\
-\hline
-Respondents & 4,672 & 4,774 & 6,287 & 5,799 & 5,645 & 5,412 \\
-Work at home (\%) & 8.9 & 8.5 & 9.0 & 7.6 & 8.1 & 6.2 \\
-\hline
-\end{tabular}
-
-\par\vspace{0.3em}
-{\footnotesize \% of workers who answered the commute question.}
+\includegraphics[width=0.68\textwidth]{Figure/fig_wfh_share.pdf}
+ 
+{\footnotesize Share of workers who work at home (commute question), by wave.}
+\end{frame}
+ 
+\begin{frame}{What We Measure: X and Y}
+\centering
+\footnotesize
+\key{X} = work flexibility (main: work at home) \quad $\rightarrow$ \quad \key{Y} = work--family conflict, well-being
+ 
+\vspace{0.2em}
+\includegraphics[height=6.8cm]{Figure/fig_availability.pdf}
 \end{frame}
 
-\begin{frame}{Independent Variables}
+ \begin{frame}{Variable Definitions and Coding}
 \footnotesize
 \centering
-\begin{tabular}{p{3.6cm}p{5.6cm}c}
+\begin{tabular}{p{4.2cm}p{6.8cm}}
 \hline
-\textbf{Variable} & \textbf{Definition} & \textbf{Years} \\
+\textbf{Variable} & \textbf{Definition} \\
 \hline
-\key{Work at home} & $1$ = works at home;& 2014--2024\\ & $0$ = commutes or unfixed  \\[0.4em]
-Weekly working hours & Hours worked per week & 2014--2024 \\[0.4em]
-\key{Flexibility items} & Decide working hours;\\& leave work for family matters & 2024\\
+\multicolumn{2}{l}{\key{X: Work flexibility}} \\
+\hspace{0.8em}Work at home & $1$ = works at home; $0$ = commutes \\
+\hspace{0.8em}Weekly working hours & Hours worked per week \\
+\hspace{0.8em}Flexibility items & Decide working hours; leave work for family matters; hours worked outside the workplace \\
 \hline
-\end{tabular}
-\end{frame}
-
-\begin{frame}{Outcome Variables}
-\footnotesize
-\centering
-\begin{tabular}{p{3.6cm}p{5.6cm}c}
+\multicolumn{2}{l}{\key{Y: Work--family conflict}} \\
+\hspace{0.8em}Work-to-family conflict & (i) too tired after work to do family duties; (ii) work takes too much time for family duties \\
+\hspace{0.8em}Family-to-work conflict & (iii) too tired at work because of family care; (iv) hard to concentrate at work because of family \\
 \hline
-\textbf{Variable} & \textbf{Definition} & \textbf{Years} \\
-\hline
-\multicolumn{3}{l}{\key{Family conflict}} \\
-\hspace{0.8em}Work-family conflict & i\ tired after work $\rightarrow$ home care; & 2020, 2024 \\
- & ii\ too little time $\rightarrow$ family duties; & \\
-\hline
-\multicolumn{3}{l}{\key{Well-being}} \\
-\hspace{0.8em}Happiness & Self-reported (1--7) & 2014--2024 \\
-\hspace{0.8em}Quality of life & Past year (1--7) & 2014--2024 \\
-\hspace{0.8em}Job satisfaction & 4-point (reverse coded) & 2014--2024 \\
-\hspace{0.8em}Family-life satisfaction & 4-point (reverse coded) & 2014--2024 \\
+\multicolumn{2}{l}{\key{Y: Well-being}} \\
+\hspace{0.8em}Happiness, quality of life & 1--7 scale \\
+\hspace{0.8em}Job, family-life satisfaction & 4-point scale (reverse coded) \\
 \hline
 \end{tabular}
-
+ 
 \vspace{0.6em}
 \raggedright
 \key{Note:} satisfaction $\uparrow$ = better; conflict $\uparrow$ = worse.
-\end{frame}
-
+\end{frame} 
+ 
 \begin{frame}{Control Variables}
 \small
-\begin{columns}[T]
-\column{0.48\textwidth}
-\key{Demographic}
-\begin{itemize}
-    \item Gender, age
-    \item Education
-    \item Marital status
-\end{itemize}
-\key{Family}
-\begin{itemize}
-    \item Number of children
-    \item Age of youngest child
-    \item Living with parents
-\end{itemize}
-\column{0.48\textwidth}
-\key{Work}
-\begin{itemize}
-    \item Employment type
-    \item Industry
-    \item Annual income
-\end{itemize}
-\key{Health and context}
-\begin{itemize}
-    \item Self-rated health
-    \item Region
-    \item Survey year
-\end{itemize}
-\end{columns}
-\vspace{0.8em}
-\footnotesize
-Time-invariant controls $\rightarrow$ absorbed by fixed effects; used in \key{PSM}.
+\begin{block}{Main specification (PSM and OLS)}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}p{2.3cm}p{8.2cm}@{}}
+\key{Demographic} & gender, age, education \\
+\key{Region} & where the household lives \\
+\end{tabular}
+\end{block}
+\vspace{0.3em}
+\begin{block}{Not in the main specification}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}p{4.6cm}p{5.9cm}@{}}
+\key{Family} & Marital status, children, parents (balance table only) \\
+\key{Income, hours} & Possible ``bad controls'': WFH may \emph{cause} them $\rightarrow$ appendix check \\
+\key{Employment type, industry} & Employee share differs (22\% vs.\ 84\%) $\rightarrow$ appendix check \\
+\end{tabular}
+\end{block}
+\vspace{0.3em}
+{\footnotesize Full variable list: see appendix.}
 \end{frame}
-
-
+ 
+ 
 \begin{frame}{Discussion}
     \begin{itemize}
         \item Thank you for your listening. Welcome any suggestions.
     \end{itemize}
 \end{frame}
+
+
 
 % Appendix
 \begin{frame}{Appendix - Samples}

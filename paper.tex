@@ -73,7 +73,7 @@ Jiang-Shiang Hu \and Po-Hsun Lai \and Seng-Tong Sio \and Kuang-Lin Tung%
 
 
 \begin{abstract} % AI 用簡報自動生成
-We study whether work flexibility improves family functioning and subjective well-being. Using the Panel Study of Family Dynamics (PSFD), a biennial longitudinal survey of Taiwanese families (2014--2024), we examine how working at home and related flexibility measures are associated with work--family conflict and outcomes such as happiness, quality of life, and job and family-life satisfaction. To address selection into flexible arrangements, we combine propensity score matching with panel fixed-effects models that net out time-invariant individual heterogeneity. The project provides evidence on whether flexible work arrangements reduce family conflict and increase well-being, informing debates on workplace practices and family policy.
+We study whether work flexibility improves family functioning and subjective well-being. Using the Panel Study of Family Dynamics (PSFD), a biennial longitudinal survey of Taiwanese families (2016--2024), we examine how working at home and related flexibility measures are associated with work--family conflict and outcomes such as happiness, quality of life, and job and family-life satisfaction. To address selection into flexible arrangements, we combine propensity score matching with panel fixed-effects models that net out time-invariant individual heterogeneity. The project provides evidence on whether flexible work arrangements reduce family conflict and increase well-being, informing debates on workplace practices and family policy.
 
 \vspace{0.5\baselineskip}
 
@@ -89,34 +89,435 @@ We study whether work flexibility improves family functioning and subjective wel
 
 \doublespacing
 
-\section{Introduction}\label{sec:introduction} % 將相用 AI 草擬
+\section{Introduction}\label{sec:introduction} % 將相
 
-% 聯合國永續目標
-Under SDG 8 (Decent Work and Economic Growth), targets 8.5 and 8.8 highlight the value of flexible hours. Flexible working arrangements safeguard labor dignity and enhance productivity. Moreover, they support vulnerable groups---such as caregivers and people with disabilities---by fostering workplace inclusivity and securing stable employment for all.
+% 為什麼問題重要：聯合國永續目標＋台灣頒布《勞工在事業場所外工作時間指導原則》；研究問題是什麼
+Under Sustainable Development Goal 8 (SDG 8: decent work and economic growth), flexible working arrangements in terms of working hours and locations are recognized as potential improvements in labor welfare. In line with this objective, many countries have introduced legislation and policy measures to enhance working conditions. Taiwan, for instance, has recently introduced five additional public holidays and detailed guidelines governing working hours outside traditional workplaces. These policy developments raise an important question: Do flexible working arrangements genuinely improve workers’ well-being, or do they primarily impose additional costs on employers?
 
-% 台灣近年來縮減工時和 頒布《勞工在事業場所外工作時間指導原則》
-Taiwan's Ministry of Labor issued official guidelines for off-site and remote employees. Employers must maintain meticulous attendance logs using flexible tracking methods like mobile apps or login records. Crucially, after-hours messages from supervisors demanding immediate action are legally classified as billable overtime, protecting workers from hidden burnout.
+%We assess workers’ well-being using two indices: the level of work–family conflict and overall life satisfaction. We hypothesize that working from home may lower the former and raise the latter. 
 
-% Pros and cons
-Flexible work arrangements are becoming increasingly common, supported by trends such as working from home and expanded holiday policies. Greater flexibility may reduce work--family conflict and improve happiness by easing time constraints and caregiving burdens. However, for employers, flexibility can raise operating and coordination costs, creating a trade-off between worker well-being and efficiency.
-
-% 文獻（待補）
-
-% 研究問題與貢獻
-However, whether flexible working hours can empirically reduce family conflict and enhance well-being remains to be clarified. They may also, by increasing time spent at home, further blur the boundary between family and work, thereby increasing family conflict and reducing well-being instead. In addition, the effects may not be consistent across industries and genders; this study will use causal inference methods such as PSM and FE to address the above questions.
+%Yet it is still unclear whether flexible schedules, in practice, reduce family conflict and improve well-being. Greater time at home could also further blur the line between work and family, potentially increasing conflict and decreasing well-being instead. Moreover, these effects may differ by industry and gender. To examine these issues, this study will apply causal inference approaches, including PSM and FE.
 
 % 結果（待補）
 
 % 後續段落
 The remainder of this article is organized as follows. Section~\ref{sec:data} introduces the data source---the Panel Study of Family Dynamics (PSFD) and explains how the main variables are measured. Section~\ref{sec:determinants} describes which workers are more likely to adopt flexible arrangements (including working from home) and the potential mechanisms underlying such adoption. Section~\ref{sec:psm} presents the identification strategy and a ``quasi-random assignment'' comparative framework (i.e., propensity score matching) to mitigate concerns about self-selection and omitted variables. Section~\ref{sec:fe} uses panel data to construct fixed-effects models, controlling for time-invariant individual heterogeneity. Section~\ref{sec:conclusion} summarizes the findings and discusses their policy implications.
 
-\section{Panel Study of Family Dynamics (PSFD)}\label{sec:data}
+\section{Literature Review}\label{sec:lit} % 聖桐
+\subsection{Flexible work and work–family conflict}
+
+Flexible work arrangements are work options that give workers flexibility in \emph{when} (flextime) or \emph{where} (flexplace) they work \citep{Allen2013}. Studies of flexplace use many labels (telework, telecommuting, remote work, working from home) and measure different things: some measure access to the option \citep{Masuda2012,YucelFan2023}, some actual use \citep{Wheatley2017}, and some only whether a particular work episode took place at home \citep{SongGao2020}. In this paper, WFH means working at one's own residence, as measured in the PSFD (Section~\ref{sec:data}). Well-being refers to subjective measures such as happiness and satisfaction with life, job, and family life.
+
+Work--family conflict is an inter-role conflict that arises when the demands of work and family cannot be met at the same time \citep{GreenhausBeutell1985}. It runs in two directions. Work can interfere with family life (work-to-family conflict), and family can interfere with work (family-to-work conflict). Because the two directions have different sources and are affected by different features of the job, the literature increasingly studies them separately, and we do the same.
+
+Whether flexibility reduces this conflict is less clear than policy debates suggest. The most complete summary is the meta-analysis of \citet{Allen2013}. Pooling 58 samples for work-to-family conflict and 31 for family-to-work conflict, they find that flexible work arrangements are associated with slightly lower work-to-family conflict ($r = -0.11$) but not reliably with lower family-to-work conflict ($r = -0.03$, with a confidence interval that includes zero). For work-to-family conflict, the association is weaker for flexibility in \emph{where} one works than in \emph{when} one works ($r = -0.07$ versus $-0.12$). The earlier meta-analysis of telecommuting by \citet{GajendranHarrison2007} likewise reports small and mostly favorable associations with work--family conflict. \citet{YucelFan2023} show why conflict matters for well-being. In a U.S. national survey, having access to flextime or flexplace is not associated with psychological distress, but a workplace culture that supports flexibility is, and part of that association runs through lower conflict in both directions. They also find that access to working at home is, if anything, associated with \emph{more} family-to-work conflict. Taken together, these studies suggest that the effect of flexibility on conflict is small, differs by direction, and depends on the form of flexibility. However, because most of this evidence is cross-sectional, it is unclear whether these associations reflect the effect of flexibility itself or the kind of workers who obtain it.
+
+\subsection{The effect of working from home on well-being}
+
+Evidence on WFH and well-being depends heavily on the research design. The two randomized experiments are favorable. In a Chinese call center, \citet{Bloom2015} assigned volunteers to work from home four days a week for nine months. Performance rose by 13 percent, attrition fell by more than half, and employees reported higher satisfaction and less exhaustion. \citet{AngeliciProfeta2024} let employees of an Italian firm choose where and when to work one day a week, and treated workers reported higher satisfaction with their social life, free time, and life in general. Both experiments, however, involve a single firm, a self-selected group of volunteers, and an arrangement that differs from a standing home-based job.
+
+Observational studies with panel data are less clear. \citet{Wheatley2017} uses UK household panels and finds that homeworking is associated with higher job and leisure satisfaction but not with overall life satisfaction. \citet{GueguenSenik2023} follow UK workers who were pushed into telework in 2020. Their life satisfaction rises only slightly (by 0.07 points on a seven-point scale, significant at the 10 percent level), and mental health shows no average change, because an initial decline is followed by recovery. \citet{SongGao2020} use U.S. time-use diaries and compare the same person across episodes. They find that work done at home is accompanied by lower net affect and more stress than work done at the workplace, although workers feel less tired on weekdays. Thus, WFH looks beneficial in experiments with volunteers, and its effects are small, delayed, or negative in the more representative panel data. The two kinds of evidence are complementary: experiments identify the effect of a specific arrangement for self-selected volunteers in one firm, while panel data can describe how working from home relates to well-being among a broader population of workers.
+
+\subsection{Reasons why home workers differ from commuters}
+
+One reason for the mixed results is that those who work from home are not a random draw. \citet{Bloom2015} find that only about half of the employees volunteered, that volunteers had longer commutes and less tenure, and that many participants changed their minds after trying home work, with those who performed worse at home more likely to return to the office. In an experiment embedded in job applications, \citet{MasPallais2017} show that the average applicant would give up about 8 percent of wages for the option to work from home, while about one in five prefers the workplace even at the same pay. In Japan, \citet{Ishii2023} find that continuing to work remotely after the first state of emergency was concentrated in jobs with performance-based evaluation, flexible schedules, and abstract tasks, and that workers who used remote work only as a stopgap reported lower productivity and some deterioration in mental health.
+
+Selection into the home is also tied to self-employment, which accounts for more than half of the WFH group in our data. \citet{BinderCoad2013} show with BHPS data that self-employed workers report higher life satisfaction than employees in a simple cross-section, but the premium disappears once individual fixed effects are included. Moving from employment into self-employment raises life satisfaction for a limited time, while moving in from unemployment does not. These results warn that raw differences between home workers and commuters can reflect who they are rather than where they work, which motivates our use of matching and individual fixed effects.
+
+\subsection{Evidence from East Asia and Taiwan}
+
+Evidence from East Asia is limited and comes largely from the pandemic. In the Japanese panel analyzed by \citet{JiaHagiwara2023}, telework reduces working hours by about 3.4 hours per week and raises time spent on chores by about 1.6 hours (3.6 hours for wives and 1.3 hours for husbands). Weekly happiness falls by about 0.27 points on a 0--10 scale, and this decline is significant only for men. The authors also report that the cross-sectional association is positive, so adding individual fixed effects changes its sign. \citet{Shin2025} compares married workers aged 30 to 44 in Japan and Korea in a single online survey. Teleworkers report higher job satisfaction, but work-to-family conflict does not differ significantly, family-to-work conflict is higher only in Japan. Using survey data on managers from 15 countries, \citet{Masuda2012} find that the availability of telecommuting is much less common in the Asian cluster than in the Anglo cluster and is associated with \emph{higher} strain-based work-to-family conflict only in the Asian cluster, but Taiwan is pooled with other economies and the cultural explanation is not tested.
+
+For Taiwan, the literature on work--family conflict has focused on working hours and gender norms rather than on flexibility. \citet{Huang2020} study 738 female manufacturing workers and show that long hours go together with higher work-to-family conflict and burnout, and \citet{Lu2021} show for 251 employees that work and family demands raise family-to-work conflict in ways that depend on gender-role orientation. Both studies rely on convenience samples at a single point in time and do not examine flexible work.
+
+\subsection{Channels and gender differences}
+
+The literature points to three channels through which WFH could change well-being. The first is commuting. \citet{StutzerFrey2008} use German panel data with individual fixed effects and find that a one-hour one-way commute lowers life satisfaction by about 0.2 points on a 0--10 scale. The second is how the saved time is used. \citet{JiaHagiwara2023} find that part of it goes into chores, and \citet{AngeliciProfeta2024} report that workers with flexible place and time spend more time on household and care tasks without working fewer hours. The third is income. Because workers value the option to work from home, it can be paid for through lower wages \citep{MasPallais2017}.
+
+Gender differences are the least settled part of the literature. Some results suggest that women benefit more. In \citet{AngeliciProfeta2024}, the gains are larger for women on some outcomes, and \citet{YucelFan2023} find that the benefits of a flexible culture are concentrated among women who care for both young children and older relatives. \citet{MasPallais2017} find that women value WFH more, but the difference is not statistically significant. Other results point the opposite way or to no difference. \citet{Allen2013}, \citet{GueguenSenik2023}, and \citet{Shin2025} find no moderation by gender, \citet{SongGao2020} find that a gender gap in OLS estimates disappears with individual fixed effects, and the well-being decline in \citet{JiaHagiwara2023} appears only for men. The evidence therefore does not show that WFH helps women more than men; it shows that any gender difference depends on caregiving obligations and is sensitive to identification.
+
+\subsection{Research gap and contribution}
+
+Three gaps remain. First, most causal evidence comes from experiments in a single firm or from pandemic episodes in which employees were required to work from home, and several of the observational studies exclude the self-employed. \citet{SongGao2020} exclude the self-employed, and \citet{YucelFan2023} drop respondents who mainly work at home. As a result, we know little about voluntary, standing home-based work by the self-employed and family workers, who make up most of the WFH group in our Taiwanese data. Second, the Taiwanese studies we reviewed use cross-sectional samples and do not study flexible work, so there is no panel evidence for Taiwan. Third, few studies look at both conflict directions together with several measures of well-being.
+
+We address these gaps with the Panel Study of Family Dynamics. We follow the same Taiwanese workers across five waves (2016--2024) and compare propensity score matching with individual fixed effects, which separates selection from the effect of switching to WFH. We examine both work-to-family and family-to-work conflict and four measures of well-being, define WFH as working at one's residence so that it includes the self-employed and family workers, and test the commuting, housework, and income channels as well as gender differences.
+
+\section{Panel Study of Family Dynamics (PSFD)}\label{sec:data} % 聖桐
+\subsection{Data source and sample}
+
+We use the Panel Study of Family Dynamics (PSFD), conducted by the Institute of Sociology, Academia Sinica, and distributed through the Survey Research Data Archive (SRDA). The PSFD started in 1999 and is Taiwan's longest-running family panel. Interviews were annual until 2012 and have been biennial since then. It covers employment, family relations, health, and subjective well-being. We use the five waves RR2016, RR2018, RR2020, RR2022, and RR2024, each of which interviews about 4,800 to 6,300 respondents.
+
+The PSFD suits our question for three reasons. It records where respondents work, their family situation, and their well-being in the same survey. It repeats the well-being questions in every wave. And it follows the same people over time, so that we can observe workers before and after they start to work from home. Its main limitation is that the work--family conflict questions were asked only in 2020 and 2024.
+
+Our sample consists of respondents who have a job at the time of the interview and answer the question on how they travel to work, which we call workers. The cross-sectional analysis uses the 2024 wave, in which 4,346 workers, of whom 271 work from home, are observed. Only part of the workers answered the conflict questions, so the conflict estimates rest on a smaller sample (Section~\ref{sec:determinants}).
+
+\subsection{Measuring work flexibility}
+
+Our main measure of work flexibility is whether the respondent works from home (WFH). The PSFD asks how the respondent travels to work and how long it takes. We code WFH as one if the respondent answers ``I work at my residence'' and as zero otherwise, in which case we call the worker a commuter. This variable is available in all five waves, which makes it a suitable measure of flexibility for following workers over time.
+
+The variable records where a person works, not whether an employer has granted a flexible arrangement. We therefore read our estimates as effects of working from home, not of employer-provided remote work. The 2024 wave also asks three questions on discretion over working time: who decides the working hours, how hard it is to leave work for one to two hours to deal with personal or family matters, and how many working hours are spent outside the workplace. These questions are not asked in the other waves, so they cannot be combined with the panel design, and we do not use them in the main analysis. We also observe usual weekly working hours in every wave, which we use as a job characteristic and as a channel in Section~\ref{subsec:channels}.
+
+\subsection{Outcomes and control variables}
+
+\paragraph{Subjective well-being.} We use four outcomes that are measured in every wave with the same wording. \emph{Happiness} (``how happy have you been recently'') and \emph{quality of life} (``how good has your life been over the past year'') are rated on a scale from 1 to 7. \emph{Job satisfaction} and \emph{family-life satisfaction} are rated on a scale from 1 to 4. The original scale of the two satisfaction questions runs from ``very satisfied'' (1) to ``very dissatisfied'' (4), and we reverse it so that, for all four outcomes, a higher value means higher well-being.
+
+\paragraph{Work--family conflict.} The PSFD asks how often in the past three months each of four situations has occurred, on a scale from 1 (never) to 5 (always). Two items measure conflict from work to family: being too tired after work to do family duties, and work taking too much time for family duties. Two items measure conflict from family to work: being too tired at work because of family care, and finding it hard to concentrate at work because of family. We average each pair into a \emph{work-to-family conflict} index and a \emph{family-to-work conflict} index and report the individual items in Appendix Table~\ref{tab:app_items}. Higher values mean more conflict, so a negative coefficient on WFH means less conflict. The four items are available in 2020 and 2024 only. Table~\ref{tab:variables} summarizes the outcomes and the availability of all variables.
+
+\paragraph{Control variables.} The main specification controls for four characteristics: gender, age, education, and region of residence. They are determined before a worker chooses where to work, and they enter the propensity score in Section~\ref{sec:psm} and the controls in the regressions. Family characteristics (marital status, number of children, having a child under six, living with a parent) and job characteristics (employment type, monthly income, weekly working hours, industry) are not part of the main specification, because they may themselves respond to working from home, and Section~\ref{sec:determinants} explains why we leave them out. We use them only in the robustness checks of Appendix Table~\ref{tab:app_psmrobust}. Appendix Table~\ref{tab:summary} reports the summary statistics of every variable by WFH status.
+
+\begin{table}[!htb]
+\centering
+\caption{Main variables and their availability in the PSFD}
+\label{tab:variables}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{3.6cm}p{8.4cm}p{2.1cm}@{}}
+\toprule
+Variable & Definition and coding & Waves \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Work flexibility}} \\
+\quad Work at home (WFH) & 1 = ``I work at my residence'' (commuting question); 0 = commutes & 2016--2024 \\
+\quad Weekly working hours & Usual hours worked per week & 2016--2024 \\
+\addlinespace
+\multicolumn{3}{@{}l}{\emph{Subjective well-being}} \\
+\quad Happiness, quality of life & Scale from 1 to 7; higher = better & 2016--2024 \\
+\quad Job, family-life satisfaction & Scale from 1 to 4, reverse coded; higher = more satisfied & 2016--2024 \\
+\addlinespace
+\multicolumn{3}{@{}l}{\emph{Work--family conflict} (scale from 1 to 5; higher = more conflict)} \\
+\quad Work-to-family conflict & Mean of (1) too tired after work to do family duties and (2) work takes too much time for family duties & 2020, 2024 \\
+\quad Family-to-work conflict & Mean of (3) too tired at work because of family care and (4) hard to concentrate at work because of family & 2020, 2024 \\
+\addlinespace
+\multicolumn{3}{@{}l}{\emph{Controls}} \\
+\quad Main specification & Gender, age, education (4 groups), region (5 groups) & 2016--2024 \\
+\quad Robustness checks only & Family: marital status, children, child under 6, lives with a parent. Job: employment type, income, hours, industry & 2016--2024 \\
+\bottomrule
+\end{tabular}
+
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} PSFD RR2016--RR2024. Conflict items refer to the past three months (1 = never, 5 = always).
+\end{minipage}
+\end{table}
+
 
 \section{Who Works Flexibly, and Why?}\label{sec:determinants}
 
+Throughout the paper we classify a worker as working from home (WFH) if he or she answers ``I work at my residence'' to the PSFD question on how the respondent travels to work, and as a commuter otherwise. The variable records where a person works, not whether an employer has granted a remote-work arrangement, so the WFH group includes many self-employed workers as well as employees. Table~\ref{tab:summary} compares WFH workers with commuters.
+
+\subsection{Prevalence of WFH and the employment type}
+
+Working from home is uncommon in Taiwan and has been stable over the past decade. In the 2024 wave, 271 of 4,346 workers, or 6.2 percent, work from home. Figure~\ref{fig:wfhrate} extends this comparison to all five waves. The dashed line, which shows the share among all workers, stays between 6 and 9 percent from 2016 to 2024 and does not rise in 2020. 
+
+\begin{figure}[!htb]
+\centering
+\caption{Share of workers working from home, by survey wave and employment type}
+\label{fig:wfhrate}
+\includegraphics[width=0.85\linewidth]{Figure/fig_wfh_rate.pdf}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} PSFD RR2016--RR2024, all workers who answered the commuting question (unweighted shares). Family workers are paid or unpaid workers in a family business.
+\end{minipage}
+\end{figure}
+
+The other three lines in Figure~\ref{fig:wfhrate} separate workers by employment type. In every wave, between one fifth and two fifths of the self-employed and of family workers work from home, while the share among employees never exceeds 3 percent. Table~\ref{tab:emptype} reports the 2024 figures behind this pattern. The first three columns count workers and WFH workers by employment type, and the fourth column shows how the WFH population is divided among the three types. Only 1.7 percent of employees work from home, compared with 25.4 percent of the self-employed and employers and 21.4 percent of family workers. The self-employed and employers account for 54.9 percent of WFH workers, family workers for 22.8 percent, and employees for only 22.4 percent. The typical WFH worker in our data therefore runs a small business or works in a family business, whereas the typical employee commutes.
+
+\input{Table/tab_emptype}
+
+Employment type also determines which workers we can use to study work--family conflict. The conflict questions belong to a module on work flexibility that PSFD administered to almost all employees but to only part of the other workers. The fifth column of Table~\ref{tab:emptype} shows that 98.4 percent of employees answered the module, compared with 25.7 percent of the self-employed. The conflict sample is consequently dominated by employees, the group in which working from home is rarest, and it contains only 130 WFH workers in 2024. Every conflict estimate in the paper rests on this smaller group, which explains why those estimates are less precise than the estimates for well-being.
+
+\subsection{How WFH workers differ from commuters}
+
+Table~\ref{tab:outcomes} shows the gap that we want to explain. For each outcome, the first three columns report the mean among all workers, WFH workers, and commuters, and the fourth column reports the difference between WFH workers and commuters. Because the outcomes are measured on different scales, we have normalized each variables in the last column, so that the size of the gaps can be compared across rows.
+
+\input{Table/tab_indep_raw_difference}
+
+Panel A shows that WFH workers report higher well-being on every measure. Their average happiness is 5.32 on a 1--7 scale, compared with 5.04 among commuters, a difference of 0.29 points. Job satisfaction differs by 0.13 points on a 1--4 scale, which in standardized terms is as large as the happiness gap. The gaps in quality of life and family-life satisfaction are smaller, at 0.16 and 0.18 standard deviations. All differences are significant.
+
+Panel B turns to the workers in the conflict module and shows a more specific pattern. WFH workers report 0.29 points less work-to-family conflict than commuters on a 1--5 scale. Most of this difference comes with being ``too tired after work to take care of family duties,'' on which WFH workers score 0.42 points lower. Family-to-work conflict, by contrast, is only slightly lower among WFH workers, and the difference is not significant. The raw comparison therefore associates working from home with less spillover from work into family life, mainly through less exhaustion after work, but not with less spillover from family life into work.
+
+These gaps can not be read as effects of working from home, because WFH workers also differ from commuters in other ways (Appendix Table~\ref{tab:summary}). They are about four years older, slightly more often women, less graduate level's degree, and less often live in northern Taiwan. They are also more often married and have more children. The largest differences concern their jobs. Only 22 percent of WFH workers are employees, compared with 84 percent of commuters, and WFH workers earn less and work in different industries.
+
+\subsection{Which characteristics predict working from home?}
+
+The comparisons in Appendix Table~\ref{tab:summary} look at one characteristic at a time. To see which characteristics are related to working from home when the others are held fixed, we estimate the linear probability model
+\begin{equation}\label{eq:lpm}
+WFH_i = \alpha + X_i'\beta + \varepsilon_i ,
+\end{equation}
+where $X_i$ contains the characteristics of worker $i$. Table~\ref{tab:determinants} adds demographic, family, and job characteristics one group at a time. The upper rows report the coefficients on the demographic characteristics and on employment type, and the bottom rows test whether each group of covariates matters jointly. Appendix Table~\ref{tab:app_determinants} reports all coefficients.
+
+\input{Table/tab_determinants}
+
+Column 1 shows that each demographic characteristic is related to working from home. Women are 1.4 percentage points more likely than men to work from home, and a worker who is ten years older is 3 percentage points more likely, compared with a mean of 5.7 percent. Workers in central and southern Taiwan are 2.4 and 3.2 percentage points more likely than workers in the north, and the region indicators are jointly significant. Education is not jointly significant in column 1, because older workers are less educated and the age term already captures much of the raw education gap, but it becomes significant once job characteristics are held fixed in column 3. These coefficients barely change when the family characteristics are added in column 2.% 改改
+
+Gender, age, education, and region are determined before a worker decides where to work, and each of them may also affect happiness and family conflict directly. Since they are related both to working from home and to the outcomes, and cannot themselves respond to the decision to work from home, they form the propensity score in Section~\ref{sec:psm}.
+
+\subsection{Implications for identification}
+
+Family and job characteristics are also related to working from home, and employment type most strongly. In column 3 of Table~\ref{tab:determinants}, the self-employed and employers are 22.6 percentage points more likely than employees to work from home and family workers 14.3 percentage points more likely. We nevertheless leave these characteristics out of the propensity score. Employment type is part of the treatment we study. Appendix Table~\ref{tab:app_entry} shows that workers who start to work from home between two waves often leave paid employment at the same time, so working from home usually means moving into a job that is done at home. Matching on employment type would compare WFH workers only with commuters in the same type of job, and would remove part of the difference we want to measure. Family characteristics are left out for a related reason. WFH may make it easier to have children, and having young children may lead a worker to look for a job done at home, so family structure is not fixed before the decision in the way that demographics are. Leaving employment type out has a cost, since matched WFH workers and commuters may still differ in traits that lead people into such jobs, and these traits may affect well-being on their own. Section~\ref{sec:psm} measures how large this imbalance is, and Section~\ref{sec:fe} addresses it by comparing the same worker over time.
+
 \section{As if They Were Randomly Assigned}\label{sec:psm}
+
+Workers are not assigned to work from home at random. They choose it, or choose jobs that come with it, and Section~\ref{sec:determinants} showed that the workers who make this choice differ from commuters in age, education, region, family structure, and above all in employment type. Several of these characteristics are likely to affect happiness and family conflict directly. Thus a simple comparison of WFH workers and commuters therefore mixes two things, the effect of working from home and the effect of being the kind of worker who chooses to work from home. This self-selection problem is the central obstacle that we want to deal with.
+
+We compare each WFH worker with a commuter who, judging by observed characteristics, was just as likely to work from home. Within such a pair, which of the two ended up working from home is close to a coin flip as far as the observed characteristics are concerned, and the difference in their outcomes can be attributed to working from home under the assumption discussed below. We report OLS regressions as a baseline, to show how much the raw comparison and a standard regression adjustment differ from the matched comparison.
+
+\subsection{Empirical strategy}
+
+Section~\ref{sec:determinants} shows that WFH workers differ from commuters in characteristics that may also shape happiness and family conflict, so a simple comparison of the two groups mixes the effect of working from home with the effect of these differences. Let $Y_i(1)$ denote the outcome worker $i$ would have if he or she worked from home and $Y_i(0)$ the outcome if he or she commuted. We estimate the ATT of WFH worker,
+\begin{equation}\label{eq:att_def}
+ATT = E\left[\,Y_i(1) - Y_i(0) \mid WFH_i = 1\,\right],
+\end{equation}
+which the missing piece is $Y_i(0)$, the outcome a WFH worker would have had as commuter.
+
+Propensity score matching supplies this missing outcome with the outcome of a commuter who had the same predicted probability of working from home. The propensity score $p(X_i) = \Pr(WFH_i = 1 \mid X_i)$ summarizes the observed characteristics $X_i$ in a number, and workers with the same score have, on average, the same distribution of $X_i$. Within a matched pair, the observed characteristics therefore cannot explain why one worker works from home and the other commutes. This interpretation requires that, once $X_i$ is held fixed, the choice to work from home is unrelated to what the outcomes would otherwise have been.
+
+The covariates $X_i$ are the demographic characteristics of column 1 of Table~\ref{tab:determinants}. We estimate the propensity score with a logit regression of WFH on $X_i$ (Appendix Table~\ref{tab:app_pscore}) and match each WFH worker to the commuter with the closest estimated score on the log-odds scale. The matching estimate is the average difference within matched pairs,
+\begin{equation}\label{eq:att}
+\widehat{ATT} = \frac{1}{N_1}\sum_{i:\,WFH_i=1}\bigl(Y_i - Y_{m(i)}\bigr),
+\end{equation}
+where $m(i)$ is the commuter matched to WFH worker $i$ and $N_1$ is the number of matched pairs. A positive estimate for happiness means that WFH workers are happier than commuters who resemble them in gender, age, education, and region.
+As a baseline, we estimate
+\begin{equation}\label{eq:ols}
+Y_i = \alpha + \beta\, WFH_i + X_i'\gamma + \varepsilon_i
+\end{equation}
+by OLS on the same observations, with and without $X_i$.
+\subsection{Results}
+
+Table~\ref{tab:olspsm} reports the estimates. The first column gives the mean outcome among commuters as a reference. Column 1 is the raw difference in means between WFH workers and commuters, and column 2 compare the difference after control forgender, age, education, and region. Column 3 is our main estimate, the ATT from propensity score matching, which compares each WFH worker with a single similar commuter. Column 4 additionally controls for these characteristics within the matched sample, which removes any demographic difference that remains between matched pairs. %改改
+
+\input{Table/tab_ols_psm}
+
+WFH workers are happier and more satisfied with their jobs than comparable commuters. In column 3 of Panel A, WFH workers report 0.352 points higher happiness on a 1--7 scale than their matched commuters, and 0.164 points higher job satisfaction on a 1--4 scale. Both differences are significant at the 1 percent level. Adjusting for demographic differences does little to these gaps. The raw differences in column 1 are 0.291 and 0.122, the OLS estimates in column 2 are 0.292 and 0.106, and the matching estimates are larger than both.
+
+Quality of life and family-life satisfaction behave differently. Their raw gaps of 0.183 and 0.093 remain almost unchanged under OLS, but matching reduces them to 0.117 and 0.039, and neither is significant. When WFH workers are compared only with commuters who resemble them closely, the evidence of higher quality of life and family-life satisfaction thus becomes weak. Section~\ref{subsec:balance} shows that this decline is related to differences in family structure that matching on demographics does not remove.
+
+Panel B shows that the conflict gap is concentrated in one specific complaint. Matched WFH workers report 0.298 points less work-to-family conflict than their matched commuters, close to the raw difference of 0.314 and the OLS estimate of 0.287, and the estimate is significant at the 5 percent level. The gap comes mainly from the item ``too tired after work to take care of family duties,'' on which WFH workers score 0.443 points lower than their matches against a commuter mean of 2.46. Family-to-work conflict shows a small and insignificant difference under every method, and the remaining items of both indices do not differ significantly between matched pairs (Appendix Table~\ref{tab:app_items}). Working from home is therefore associated with less spillover from work into family life, mainly through less exhaustion after work, but not with less spillover from family life into work.
+
+Column 4 checks whether the matching estimates are affected by demographic differences that remain within matched pairs. Controlling for gender, age, education, and region within the matched sample changes no estimate by more than 0.013 points, so matching has already made WFH workers and their matched commuters comparable in these characteristics. The differences between the OLS estimates in column 2 and the matching estimates in column 3 therefore come from the choice of comparison group, since OLS compares WFH workers with all commuters while matching compares each WFH worker with the most similar commuter.
+
+Taken together, WFH workers are happier, more satisfied with their jobs, and less exhausted after work than commuters who resemble them in gender, age, education, and region. These gaps admit two readings. Working from home may improve these outcomes, or WFH workers may differ from their matched commuters in characteristics that the propensity score does not contain. To tell the two apart, we need to know whether the matched pairs are alike only in the four characteristics used for matching or also in the family and job characteristics that Section~\ref{sec:determinants} left out of the score. If matched WFH workers and commuters still differ, the remaining gaps may reflect those differences rather than working from home.
+\subsection{What matching balances and what it does not}\label{subsec:balance}
+
+Table~\ref{tab:balance} answers this question by comparing WFH workers and commuters before and after matching. Each row reports the standardized mean difference, and values of at least 0.1 in absolute terms, the conventional threshold for imbalance, are printed in bold. The first panel contains the four characteristics used for matching, and the second and third panels contain the family and job characteristics that are not part of the score.
+
+\input{Table/tab_balance}
+
+The first panel shows that matching does what it is designed to do. Among all workers, every matched characteristic ends below 0.1 after matching, and in the conflict module only college education remains at the threshold. Matching is also feasible for almost every WFH worker. Appendix Figure~\ref{fig:app_overlap} shows that the estimated scores of WFH workers lie within the range covered by commuters, and the caliper drops no WFH worker among all workers and only one in the conflict module. The gaps in Table~\ref{tab:olspsm} therefore do not come from differences in gender, age, education, or region. %改改
+
+The second and third panels of Table~\ref{tab:balance} show what matching leaves unbalanced. Family structure is only partly balanced. Matched WFH workers still have more children than their matched commuters, they are more often married, and the difference in having a child under six even grows after matching. The standardized difference in the share of employees moves only from $-1.62$ to $-1.52$ among all workers and stays at $-1.30$ in the conflict module. This is what Section~\ref{sec:determinants} anticipated, since gender, age, education, and region predict working from home poorly once employment type is known.
+
+The imbalance in family structure and employment type raises the question of whether these characteristics produce the gaps in Table~\ref{tab:olspsm}. We do not add them to the propensity score, but we can check how much the estimates change when they are taken into account. Appendix Table~\ref{tab:app_psmrobust} reports these checks. Matching only among employees removes the employment-type gap, the happiness estimate rises to 0.569. Adding the family characteristics to the propensity score lowers the happiness estimate to 0.277, which remains significant, and raises the family-life satisfaction estimate to 0.095. Controlling for job characteristics in OLS leaves the happiness gap at 0.256 but reduces the job satisfaction gap to 0.043 and the work-to-family conflict gap to $-0.155$. The happiness gap thus survives each of these adjustments, whereas the gaps in job satisfaction and work-to-family conflict are largely tied to the type of job WFH workers hold, and the small family-life satisfaction estimate in column 3 of Table~\ref{tab:olspsm} partly reflects the remaining difference in family structure.
+
+These checks cover only characteristics the survey measures. WFH workers may also differ from commuters in traits that are not observed, such as a preference for autonomy, which could lead the same person to become self-employed, to work from home, and to report higher happiness. Such traits vary across people but change little over time for the same person. Section~\ref{sec:fe} therefore compares the same worker before and after a change in WFH status, which removes all stable personal traits, whether observed or not.
 
 \section{When Time-Invariant Variables are Fixed}\label{sec:fe}
 
-\section{Conclusion}\label{sec:conclusion}
+Matching in Section~\ref{sec:psm} removes the selection that runs through observed characteristics, but not the selection that runs through traits we do not observe. Panel data make it possible to remove all such differences that are constant over time, by comparing each worker with himself or herself in waves with and without WFH. %改改
+
+\subsection{Empirical strategy} %改改
+
+We link respondents across the RR2016, RR2018, RR2020, RR2022, and RR2024 waves and keep every wave in which a respondent works and answers the commuting question. We estimate
+\begin{equation}\label{eq:fe}
+Y_{it} = \alpha_i + \lambda_t + \rho_{r(it)} + \beta\, WFH_{it} + \varepsilon_{it},
+\end{equation}
+where $\alpha_i$ is an individual fixed effect, $\lambda_t$ is a survey-year fixed effect, and $\rho_{r(it)}$ is a fixed effect for the region in which worker $i$ lives in year $t$. The individual fixed effect absorbs every characteristic of a worker that does not change over the period, therefore removes the selection on such traits that matching could not address.
+
+Equation~\eqref{eq:fe} holds fixed the same characteristics as the propensity score in Section~\ref{sec:psm}. Gender and education are absorbed by $\alpha_i$, and age is absorbed by $\alpha_i$ and $\lambda_t$ together. Region of residence can change when a worker moves, and $\rho_{r(it)}$ accounts for it. As in the matching, family characteristics are left out. Appendix Table~\ref{tab:app_entry} shows that changes in marital status, the number of children, having a child under six, and living with a parent do not accompany moves into WFH, so leaving them out is unlikely to bias the within-worker estimate.
+
+Only switchers, that is, workers whose WFH status changes at least once while they are observed, identify $\beta$. For this reason every table reports the number of switchers. In the main well-being sample there are about 20,600 worker-year observations from 5,260 workers, 602 of whom are switchers. Work--family conflict was asked only in 2020 and 2024. For the conflict outcomes, equation~\eqref{eq:fe} therefore reduces to a two-period model that compares the change in conflict between 2020 and 2024 among workers who changed WFH status, for 115 switchers, with the change among workers who did not.
+
+To show what the fixed effects remove, we also estimate pooled OLS on exactly the same observations. Pooled OLS controls for gender, age, education, region, and year, the same characteristics as the cross-sectional analysis, but contains no individual fixed effect, so like the estimators in Section~\ref{sec:psm} it compares different people. Any difference between the pooled OLS and fixed-effects coefficients therefore reflects the time-invariant differences between workers and not a change in the sample.
+
+\subsection{Results}
+
+Table~\ref{tab:fe} reports the estimates with and without individual fixed effects. Column 1 is the pooled OLS baseline, which compares different workers with the same controls as Section~\ref{sec:psm}. Column 2 adds individual fixed effects, and column 3, our main specification, also adds region fixed effects. All three columns use the same observations, so differences between them reflect the fixed effects and not a change in the sample.
+
+\input{Table/tab_fe}
+
+The pooled OLS estimates in column 1 show that the cross-sectional pattern of Section~\ref{sec:psm} also holds in the panel. When different workers are compared, WFH workers report 0.116 points higher happiness, 0.093 points higher job satisfaction, and 0.041 points higher family-life satisfaction than commuters, and all three differences are significant.
+
+Once each worker is compared with himself or herself, these gaps disappear. In column 3, the WFH coefficient is $-0.001$ for happiness, $-0.022$ for quality of life, 0.018 for job satisfaction, and $-0.010$ for family-life satisfaction, and none is significant. Column 2 gives almost the same estimates, so it is the individual fixed effects that remove the gaps. With 602 switchers, the estimates are also precise. The 95 percent confidence interval runs from $-0.089$ to 0.087 for happiness and from $-0.027$ to 0.063 for job satisfaction, and both upper bounds lie below the pooled OLS estimates. An effect of working from home as large as the gap between workers can therefore be ruled out. The gap instead reflects stable differences between the workers who work from home and those who do not, the kind of selection on unobserved traits that matching could not address. 
+
+Work--family conflict in Panel B shows a similar pattern with one exception. The fixed effects shrink the work-to-family conflict coefficient from $-0.211$ to $-0.089$ and the family-to-work conflict coefficient from $-0.119$ to $-0.021$, and neither remains significant. The confidence interval for work-to-family conflict, from $-0.310$ to 0.132, still contains most of the pooled estimate though. The exception is being too tired after work to take care of family duties. Its fixed-effects estimate of $-0.222$ keeps three quarters of the pooled estimate of $-0.294$ and remains significant at the 10 percent level. This is the only outcome for which most of the gap survives the comparison within workers, and it is therefore the one result that may reflect an effect of working from home. The other conflict items are small and insignificant with fixed effects (Appendix Table~\ref{tab:app_items}).
+
+Figure~\ref{fig:methods} summarizes these results by placing the estimates of Sections~\ref{sec:psm} and~\ref{sec:fe} side by side, each divided by the standard deviation of the outcome. For each outcome, the 2024 OLS, 2024 matching, and pooled OLS estimates compare different workers, and the fixed-effects estimate, marked with a filled circle, compares the same worker over time. For the four well-being outcomes, the estimates that compare different workers are positive, while the fixed-effects estimates are close to zero. For the two conflict outcomes at the bottom, all estimates are negative, but only for being too tired after work does the fixed-effects estimate remain  below zero. %改改
+
+\begin{figure}[!htb]
+\centering
+\caption{Estimated association between WFH and outcomes across methods}
+\label{fig:methods}
+\includegraphics[width=\linewidth]{Figure/fig_method_compare.pdf}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} Points are estimated WFH coefficients divided by the standard deviation of the outcome in the respective estimation sample; horizontal lines are 95\% confidence intervals. 2024 OLS and 2024 PSM correspond to columns 2 and 3 of Table~\ref{tab:olspsm}; pooled OLS and individual FE correspond to columns 1 and 3 of Table~\ref{tab:fe}. For the two conflict outcomes (below the horizontal line), the panel covers 2020 and 2024 only. Negative values for conflict outcomes mean less conflict.
+\end{minipage}
+\end{figure}
+\subsection{Before and after the switch to WFH}\label{subsec:entrants}
+
+The fixed-effects estimates show that a worker's well-being does not change when his or her WFH status changes, but they do not show directly that the workers who choose to work from home were already different beforehand. The estimates also combine two kinds of switches, entries into WFH and exits from it. To see whether WFH workers differed from commuters before working from home, entries are the relevant case, because the observation before an entry is one in which the worker still commutes. Table~\ref{tab:entrants} therefore follows the 387 workers who start to work from home at some point in the panel, using each worker's first entry. For each entrant, Before is the last observation before entry and After the first observation after it. Always-commuters, who never work from home, serve as the comparison group. The Difference row compares the two groups in the same survey years. Its first entry shows the gap that the fixed effects remove, and its last entry shows how much more the outcome changes for entrants than for always-commuters at the time of entry.
+
+\input{Table/tab_entrants}
+
+Before they start to work from home, entrants are already more satisfied with their jobs than always-commuters, by 0.052 points, a difference significant at the 10 percent level. They are also happier by 0.096 points. This difference is not significant, but it is close in size to the pooled OLS gap of 0.116 in Table~\ref{tab:fe}. Much of the cross-sectional gap between WFH workers and commuters therefore exists before the switch.
+
+The switch itself changes little. Over the same interval, happiness, quality of life, and job satisfaction change by about as much for entrants as for always-commuters. The differences in changes are $-0.039$, $-0.057$, and 0.026, all small and insignificant. After entry, entrants differ from always-commuters by roughly as much as they did before. WFH workers are happier because they were already happier, not because working from home made them so.
+
+Family-life satisfaction is the exception. Entrants are slightly less satisfied with family life than always-commuters before entry and slightly more satisfied after it, and their satisfaction rises by 0.081 points more, a difference significant at the 5 percent level. The fixed-effects estimate for this outcome is nevertheless close to zero, because it also uses exits from WFH, and family-life satisfaction does not fall by a similar amount when workers stop working from home. When the fixed-effects model is estimated from entries alone, the coefficient is 0.057 and significant at the 10 percent level (Appendix~\ref{app:ferobust}). Starting to work from home thus raises family-life satisfaction slightly, while it leaves other measures of well-being unchanged.
+\subsection{Why does well-being not change?}\label{subsec:channels}
+
+Starting to work from home leaves happiness, quality of life, and job satisfaction unchanged, while workers become less tired after work and slightly more satisfied with family life. So what exactly does WFH actually changes in a worker's daily life. If it changed little, the absence of an effect on well-being would be unsurprising. If it changed several things at once, some that raise well-being and some that lower it, the absence of an effect could reflect these changes offsetting each other. To find out, we re-estimate equation~\eqref{eq:fe} with each potential channel as the dependent variable, namely commuting time, working hours, housework, time spent tutoring children, earnings, and self-rated health. Table~\ref{tab:channels} reports the fixed-effects estimates in column 2 alongside the pooled OLS estimates in column 1, and the first column gives the mean among commuters as a reference.
+
+\input{Table/tab_channels}
+
+Column 2 shows that switching to WFH changes three things. The daily commute falls by 33.5 minutes. Weekly housework rises by 0.86 hours, about 14 percent of the commuter mean of 6.1 hours. Monthly income falls by about 6 percent. Working hours, time spent tutoring children, and self-rated health do not change significantly. Column 1 shows larger differences between workers for most of these variables. WFH workers work 2.5 more hours a week, do 2.0 more hours of housework, and report better health, but the differences in hours and health do not appear within workers. 
+
+These changes help explain the results. The time saved on commuting is the most direct reason why workers are less tired after work once they work from home, the one conflict item whose gap survives the fixed effects. Part of this time goes into the household as additional housework, which is consistent with the rise in family-life satisfaction at entry in Section~\ref{subsec:entrants}. At the same time, earnings fall, and the extra housework uses up about a third of the time saved. Working from home thus brings gains and losses together, and changes could offset each other in how workers rate their overall happiness and their jobs. We cannot test this offsetting directly, but it is consistent with the zero effect on happiness and job satisfaction.
+
+The changes are not the same for everyone. Column 3 shows that when a woman starts to work from home, her weekly housework rises by 0.99 hours more than a man's, a difference significant at the 10 percent level, while none of the other channels differs significantly. If women use the time saved for housework more than men do, working from home may also affect their well-being and family conflict differently, a question the next subsection examines.
+
+\subsection{Do the results differ by gender?}
+
+Table~\ref{tab:channels} shows that women who start to WFH take on more additional housework than men do. Thus, being at home may make it easier for women to combine paid work with the family responsibilities they more often carry, as studies reviewed in Section~\ref{sec:lit} suggest, which would reduce work--family conflict and raise family-life satisfaction more for women than for men. But the extra housework may also instead become an additional burden, which would offset any gain. To see which of these dominates, we add an interaction between WFH and a female indicator to each of the four estimators. Table~\ref{tab:gender} reports the interaction coefficients. Each coefficient shows how much the WFH effect for women differs from that for men.
+
+\input{Table/tab_gender}
+
+Neither direction appears in the data. None of the interactions for the four well-being measures is significant in any column, and in the fixed-effects model in column 4 none exceeds 0.04 in absolute value. When women start to work from home, their well-being changes no differently from men's, even though their housework rises by more. Although women take on more housework than men when they start to work from home, this does not show up in their well-being or in work--family conflict.
+
+\section{Conclusion}\label{sec:conclusion} % 將相
+
+
+\section{Appendix}\label{app}% 光霖
+This appendix collects the supplementary tables and figures in the order in which the main text uses them. Section~\ref{app:desc} supports the descriptive analysis in Section~\ref{sec:determinants}, Section~\ref{app:psm} the matching analysis in Section~\ref{sec:psm}, and Section~\ref{app:ferobust} the fixed-effects analysis in Section~\ref{sec:fe}.
+
+\subsection{Descriptive statistics and determinants of WFH}\label{app:desc}
+
+Table~\ref{tab:summary} compares WFH workers with commuters on every variable used in the paper, grouped by the role each variable plays in the analysis. Table~\ref{tab:app_determinants} reports all coefficients of the linear probability models summarized in Table~\ref{tab:determinants}. Table~\ref{tab:app_entry} turns to the panel and asks which changes accompany a move from commuting into WFH between two consecutive waves. Leaving paid employment raises the probability of entry by 22.2 percentage points, whereas changes in marital status, children, or living arrangements and a change of employer are unrelated to entry.
+
+\input{Table/tab_summary}
+
+\input{Table/tab_app_determinants}
+
+\input{Table/tab_app_entry}
+
+\subsection{Propensity score matching}\label{app:psm}
+
+Table~\ref{tab:app_pscore} reports the logit model from which the propensity score in Section~\ref{sec:psm} is estimated, and Figure~\ref{fig:app_overlap} shows that the estimated scores of WFH workers lie within the range covered by commuters. Table~\ref{tab:app_psmrobust} reports the robustness checks discussed in Section~\ref{sec:psm}, which add family characteristics to the score, match within employees, and add job characteristics to the OLS baseline. Table~\ref{tab:app_items} breaks the two conflict indices into their four items and shows that the gap in work-to-family conflict comes mainly from being too tired after work, both across workers and within workers.
+
+\input{Table/tab_app_pscore}
+
+\begin{figure}[!htb]
+\centering
+\caption{Common support of the estimated propensity score}
+\label{fig:app_overlap}
+\includegraphics[width=\linewidth]{Figure/fig_pscore_overlap.pdf}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} Kernel densities of the estimated logit index from Table~\ref{tab:app_pscore}, before matching. The solid line is WFH workers; the shaded area is commuters.
+\end{minipage}
+\end{figure}
+
+\input{Table/tab_app_psm_robust}
+
+\input{Table/tab_app_items}
+
+\subsection{Robustness of the fixed-effects estimates}\label{app:ferobust}
+
+Many switches into or out of WFH coincide with a change of job. Table~\ref{tab:transitions} shows that 33.0 percent of entries into WFH involve a change in employment type, compared with 4.9 percent among workers who keep commuting, and that the share of employees falls from 61.4 to 35.2 percent at entry. The fixed-effects estimate therefore mixes employees whose work moves home within the same job with workers who leave a job to work for themselves at home.
+
+\input{Table/tab_transitions}
+
+Table~\ref{tab:ferobust} changes one feature of the main specification at a time, and the first row repeats column 3 of Table~\ref{tab:fe}. Controlling for job characteristics, using only changes within the same job spell, and restricting the sample to workers who are always employees or always self-employed all leave the well-being estimates close to zero. Using only entries into WFH, which drops workers' observations after they stop working from home, gives a family-life satisfaction coefficient of 0.057, significant at the 10 percent level, and leaves the other three estimates insignificant. Excluding the pandemic year 2020 changes nothing. In the last row, next-wave WFH status does not predict current well-being, so outcomes do not change in advance of a switch. Figure~\ref{fig:app_event} shows the same in an event study, where none of the coefficients before entry is significant.
+
+\input{Table/tab_fe_robust}
+
+\begin{figure}[!htb]
+\centering
+\caption{Event study around entry into WFH}
+\label{fig:app_event}
+\includegraphics[width=\linewidth]{Figure/fig_event_study.pdf}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} \citet{sun2021estimating} interaction-weighted estimates with 95\% confidence intervals. Sample: workers who commute at their first observation; workers who never enter WFH serve as controls. The reference period is one wave (two years) before entry. Fixed effects as in column 3 of Table~\ref{tab:fe}; standard errors clustered by individual.
+\end{minipage}
+\end{figure}
+\clearpage
+\subsection{Complementary evidence from the 2024 labor survey}\label{app:labor}
+
+\subsubsection{Purpose, sample, and measurement}
+The 2024 Survey on the Living and Employment Situation of Labor provides complementary evidence on employees' work arrangements and preferences. We use the released individual data supplied for this project, comprising 4,085 respondents. This cross-sectional survey is analyzed separately from the PSFD: respondents cannot be linked across the two sources, and observations are not pooled. The PSFD results in the main text concern working at home among a broader population of workers over 2014--2024, whereas the supplementary survey distinguishes actual remote arrangements from preferred work modes in 2024. Agreement across sources would therefore be suggestive rather than a replication of an identical estimand.
+
+Question B15 distinguishes a preference for remote work, work at the employer's premises, hybrid work, and indifference. For the preference analysis, the dependent variable equals one for remote or hybrid preference and zero for the other two responses. Indifferent respondents remain in the denominator. Remote work can take place at home or another chosen location; it is not synonymous with working exclusively at home. Descriptive shares use the supplied population weight, while reported sample sizes are unweighted counts.
+
+Occupational group D9 and industry code \texttt{ind} describe different characteristics. D9 identifies what kind of work a respondent performs; industry identifies the activity of the employing establishment. The released data do not identify detailed professional job titles. In particular, professional, scientific and technical activities is an industry, not the umbrella category for all professionals. Human health and social work is a separate industry, with 268 respondents, of whom 103 are classified as professionals. These 103 are included in all full-sample results below; they should not be interpreted as an exact count of clinical personnel.
+
+\subsubsection{Who prefers remote or hybrid work?}
+Figure~\ref{fig:app_labor_preferences} reports preferences by occupation, the leading industries within professional occupations, and gender. Professionals have the highest combined remote/hybrid preference share (31.2\%), followed by managers and legislators (26.9\%), clerical support workers (24.8\%), technicians and associate professionals (19.9\%), and craft and related trades workers (10.3\%). Across these groups, hybrid preference accounts for most of the combined share. These comparisons describe stated preferences, not actual take-up or the effect of remote work on satisfaction.
+
+Among professionals, we display the five highest-ranking industries with at least 30 sampled professionals. Wholesale and retail trade ranks first (59.6\%; $n=43$), followed by financial and insurance activities (47.9\%; $n=39$), information and communication (46.8\%; $n=68$), professional, scientific and technical activities (29.7\%; $n=81$), and manufacturing (24.5\%; $n=75$). Health/social-work professionals remain eligible but do not enter the top five (20.6\%; $n=103$). The 30-observation threshold is a presentation rule, not a guarantee of precision. Rankings are descriptive and do not establish significant pairwise differences.
+
+\subsubsection{Gender differences in preferences}
+Women report a higher combined preference share than men (21.6\% versus 15.9\%). A weighted linear probability model uses the remote/hybrid preference indicator as the outcome, a female indicator as the regressor of interest, and categorical controls for occupation, age group, education, and work county/city. The estimated female-minus-male difference is 5.01 percentage points (95\% confidence interval: 1.30--8.73; $p=0.008$). Adding industry yields a difference of 6.03 percentage points (95\% confidence interval: 2.27--9.80; $p=0.002$). These models use 4,083 male or female respondents; two respondents reporting another gender remain in the overall descriptive sample but are excluded from the binary gender comparison.
+
+These estimates use HC1 heteroskedasticity-robust standard errors and do not fully incorporate the complex survey design. None of the nine within-occupation gender comparisons remains significant at the 5\% level after Holm adjustment. The evidence supports an overall conditional association between gender and stated preference, rather than a separate gender difference in every occupation. Nor does a stronger preference imply that women obtain a larger well-being benefit from remote work: preference heterogeneity and treatment-effect heterogeneity are different questions. The result therefore need not conflict with the insignificant gender interactions in the main PSFD analysis.
+
+\clearpage
+
+\begin{figure}[p]
+\centering
+\caption{Remote and hybrid work preferences: occupations, industries, and gender}
+\label{fig:app_labor_preferences}
+\includegraphics[
+  width=\linewidth,
+  height=0.65\textheight,
+  keepaspectratio
+]{Figure/fig_labor_preferences.pdf}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} Survey-weighted B15 shares; $n$ denotes unweighted counts. Panel A uses all 4,085 respondents. Panel B ranks industries with at least 30 professionals, including health/social-work professionals in the eligible pool. Industry categories are not detailed job titles. Panel C reports weighted gender shares and the female coefficient from a linear probability model controlling for occupation, age group, education, and work county/city ($N=4,083$); the interval uses HC1 standard errors without full survey-design adjustment. Rankings are descriptive, not causal. Source: 2024 labor survey; authors' calculations.
+\end{minipage}
+\end{figure}
+
+\clearpage
+\subsubsection{Actual remote work and job satisfaction}
+To distinguish preferences from outcomes, we separately estimate the association between actual remote arrangements and overall job satisfaction. Satisfaction is coded as $6-\mathrm{A1l}_i$, on a scale from 1 to 5 with higher values indicating greater satisfaction. B14A identifies fully remote execution of remote-capable tasks and three partial-remote modes. Respondents reporting no recent remote work, including the B12 structural skip for jobs that cannot be performed remotely, form the reference group. ``Full'' refers to remote-capable tasks and need not mean that every task in the respondent's job is remote. The full sample contains 21 full-remote, 159 partial-remote, and 3,905 non-remote respondents.
+
+The model is
+\begin{equation}
+ S_i=\alpha+\beta_F\mathrm{Full}_i+\beta_P\mathrm{Partial}_i
+       +\boldsymbol{\gamma}'\mathbf{Z}_i+\varepsilon_i,
+\end{equation}
+where $\mathbf{Z}_i$ contains categorical indicators for gender, age group, education, and work county/city. Work location is not residential location. Table~\ref{tab:app_labor_satisfaction} compares unweighted OLS with weighted least squares using the supplied survey weight.
+
+\begin{table}[H]
+\centering
+\caption{Actual remote arrangements and overall job satisfaction}
+\label{tab:app_labor_satisfaction}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Specification & Arrangement & Coefficient & 95\% CI & $p$-value\\
+\midrule
+Unweighted & Full & 0.357 & [0.092, 0.623] & 0.008\\
+ & Partial & 0.117 & [$-0.009$, 0.244] & 0.068\\
+Weighted & Full & 0.172 & [$-0.160$, 0.503] & 0.310\\
+ & Partial & 0.228 & [0.071, 0.385] & 0.005\\
+\midrule
+Weighted, excluding & Full & 0.181 & [$-0.150$, 0.513] & 0.284\\
+health/social-work professionals & Partial & 0.224 & [0.066, 0.382] & 0.005\\
+\bottomrule
+\end{tabular}
+\par\vspace{5pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} The reference group is non-remote work. Controls are gender, age group, education, and work county/city. Full-sample $N=4,085$; the exclusion check removes 103 professionals in human health and social work ($N=3,982$). All intervals and $p$-values use HC1 robust standard errors and normal approximations, without full survey-design adjustment. The full-remote group has only 21 observations. No multiple-testing adjustment is applied to these regression coefficients.
+\end{minipage}
+\end{table}
+
+In the weighted full-sample model, partial remote work is associated with a 0.228-point higher satisfaction score than non-remote work. The estimate changes little after excluding health/social-work professionals (0.224). The full-remote estimate is positive but imprecise and is sensitive to weighting; its lack of significance does not establish a zero association. Moreover, significance for one mode and not another does not demonstrate a significant difference between modes. The exclusion is a sensitivity check, not the main sample definition.
+
+\subsubsection{Interpretation and limits}
+This supplementary analysis documents who prefers remote arrangements and whether actual arrangements correlate with satisfaction. It does not identify a causal effect of remote work. Worker selection, job tasks, employer policies, and unobserved preferences may jointly affect both arrangements and outcomes. Survey weighting changes population representation but does not resolve endogeneity. Similarly, propensity-score matching controls only observed covariates, and individual fixed effects remove time-invariant heterogeneity under additional assumptions; neither automatically creates a quasi-experiment. The labor-survey findings should therefore be presented as complementary descriptive and conditional associations alongside the PSFD evidence.
+
+\bibliographystyle{apalike}
+\bibliography{references}
+
 \end{document}
