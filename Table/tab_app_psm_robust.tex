@@ -6,37 +6,37 @@
 \small
 \setlength{\tabcolsep}{4pt}
 \resizebox{\linewidth}{!}{%
-\begin{tabular}{lcccc}
+\begin{tabular}{lccc}
 \toprule
- & (1) & (2) & (3) & (4) \\
- & PSM & PSM + family & PSM within & OLS + job \\
- & baseline & covariates & employees & characteristics \\
+ & (1) & (2) & (3) \\
+ & PSM & PSM + family & OLS + job \\
+ & baseline & covariates & characteristics \\
 \midrule
-\multicolumn{5}{l}{\textit{Panel A. Subjective well-being (all workers)}} \\
-Happiness (1--7) & $0.352^{***}$ & $0.277^{**}$ & $0.569^{**}$ & $0.256^{***}$ \\
- & (0.106) & (0.110) & (0.235) & (0.090) \\
-Quality of life (1--7) & $0.117$ & $0.091$ & $0.333$ & $0.184^{**}$ \\
- & (0.103) & (0.116) & (0.209) & (0.093) \\
-Job satisfaction (1--4) & $0.164^{***}$ & $0.120^{**}$ & $0.192$ & $0.043$ \\
- & (0.051) & (0.053) & (0.117) & (0.042) \\
-Family-life satisfaction (1--4) & $0.039$ & $0.095^{**}$ & $0.118$ & $0.036$ \\
- & (0.048) & (0.048) & (0.111) & (0.041) \\
+\multicolumn{4}{l}{\textit{Panel A. Subjective well-being (all workers)}} \\
+Happiness (1--7) & $0.352^{***}$ & $0.277^{**}$ & $0.256^{***}$ \\
+ & (0.106) & (0.110) & (0.090) \\
+Quality of life (1--7) & $0.117$ & $0.091$ & $0.184^{**}$ \\
+ & (0.103) & (0.116) & (0.093) \\
+Job satisfaction (1--4) & $0.164^{***}$ & $0.120^{**}$ & $0.043$ \\
+ & (0.051) & (0.053) & (0.042) \\
+Family-life satisfaction (1--4) & $0.039$ & $0.095^{**}$ & $0.036$ \\
+ & (0.048) & (0.048) & (0.041) \\
 \addlinespace
-\multicolumn{5}{l}{\textit{Panel B. Work--family conflict (conflict module)}} \\
-Work-to-family conflict (1--5) & $-0.298^{**}$ & $-0.346^{**}$ & $-0.245$ & $-0.155^{*}$ \\
- & (0.115) & (0.136) & (0.169) & (0.094) \\
-Family-to-work conflict (1--5) & $-0.115$ & $-0.162$ & $-0.245^{*}$ & $-0.078$ \\
- & (0.102) & (0.112) & (0.140) & (0.087) \\
-Too tired after work to do family duties & $-0.443^{***}$ & $-0.530^{***}$ & $-0.367^{*}$ & $-0.261^{**}$ \\
- & (0.124) & (0.144) & (0.184) & (0.106) \\
+\multicolumn{4}{l}{\textit{Panel B. Work--family conflict (conflict module)}} \\
+Work-to-family conflict (1--5) & $-0.298^{**}$ & $-0.346^{**}$ & $-0.155^{*}$ \\
+ & (0.115) & (0.136) & (0.094) \\
+\quad (1) Too tired after work to do family duties & $-0.443^{***}$ & $-0.530^{***}$ & $-0.261^{**}$ \\
+ & (0.124) & (0.144) & (0.106) \\
+Family-to-work conflict (1--5) & $-0.115$ & $-0.162$ & $-0.078$ \\
+ & (0.102) & (0.112) & (0.087) \\
 \midrule
-Matched pairs (Panel A) & 258 & 253 & 52 &  \\
-Matched pairs (Panel B) & 122 & 117 & 49 &  \\
+Matched pairs (Panel A) & 258 & 253 &  \\
+Matched pairs (Panel B) & 122 & 117 &  \\
 \bottomrule
 \end{tabular}
 }
 \par\vspace{4pt}
 \begin{minipage}{\linewidth}\footnotesize
-\textit{Notes:} Column 1 is column 3 of Table~\ref{tab:olspsm}. Column 2 adds family characteristics to the propensity score, column 3 matches within employees, and column 4 adds job characteristics to column 2 of Table~\ref{tab:olspsm}. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\textit{Notes:} Column 1 is column 3 of Table~\ref{tab:olspsm}. Column 2 adds family characteristics to the propensity score, and column 3 adds job characteristics to column 2 of Table~\ref{tab:olspsm}. Matching within employment type and family structure is reported in Table~\ref{tab:psmexact}. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
 \end{minipage}
 \end{table}

@@ -3,6 +3,7 @@
 \centering
 \caption{Who works from home? Linear probability models, PSFD 2024}
 \label{tab:determinants}
+\footnotesize
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lccc}
 \toprule
@@ -15,17 +16,43 @@ Female & $0.014^{*}$ & $0.011$ & $0.015^{**}$ \\
 Age & $0.003^{***}$ & $0.003^{***}$ & $0.001^{**}$ \\
  & (0.001) & (0.001) & (0.001) \\
 \addlinespace
+\multicolumn{4}{l}{\textit{Education (ref.: junior high or below)}} \\
+Senior high / vocational & $-0.008$ & $-0.004$ & $-0.006$ \\
+ & (0.025) & (0.025) & (0.023) \\
+College / university & $0.004$ & $0.011$ & $0.030$ \\
+ & (0.024) & (0.024) & (0.023) \\
+Graduate school & $-0.013$ & $-0.007$ & $0.036$ \\
+ & (0.025) & (0.025) & (0.024) \\
+\addlinespace
 \multicolumn{4}{l}{\textit{Region (ref.: northern Taiwan)}} \\
 Central Taiwan & $0.024^{**}$ & $0.023^{**}$ & $0.014$ \\
  & (0.010) & (0.010) & (0.009) \\
 Southern Taiwan & $0.032^{***}$ & $0.031^{***}$ & $0.021^{**}$ \\
  & (0.010) & (0.010) & (0.009) \\
+Eastern Taiwan & $0.015$ & $0.015$ & $0.007$ \\
+ & (0.029) & (0.030) & (0.028) \\
+Outlying islands & $0.170$ & $0.165$ & $0.163$ \\
+ & (0.185) & (0.186) & (0.200) \\
 \addlinespace
-\multicolumn{4}{l}{\textit{Employment type (ref.: employee)}} \\
+\multicolumn{4}{l}{\textit{Family}} \\
+Married &  & $-0.010$ & $-0.008$ \\
+ &  & (0.011) & (0.010) \\
+Number of children &  & $0.014^{***}$ & $0.009^{*}$ \\
+ &  & (0.005) & (0.005) \\
+Has child under 6 &  & $0.009$ & $-0.000$ \\
+ &  & (0.012) & (0.011) \\
+Lives with a parent &  & $-0.004$ & $-0.003$ \\
+ &  & (0.009) & (0.008) \\
+\addlinespace
+\multicolumn{4}{l}{\textit{Job (ref.: employee)}} \\
 Self-employed / employer &  &  & $0.226^{***}$ \\
  &  &  & (0.020) \\
 Family worker &  &  & $0.143^{***}$ \\
  &  &  & (0.025) \\
+Log monthly income &  &  & $-0.027^{***}$ \\
+ &  &  & (0.006) \\
+Weekly work hours / 10 &  &  & $0.012^{**}$ \\
+ &  &  & (0.005) \\
 \addlinespace
 \multicolumn{4}{l}{\textit{Joint significance ($p$-value)}} \\
 Education & $0.231$ & $0.201$ & $0.002$ \\
@@ -40,6 +67,6 @@ Observations & 3,637 & 3,637 & 3,637 \\
 \end{tabular}
 \par\vspace{4pt}
 \begin{minipage}{\linewidth}\footnotesize
-\textit{Notes:} Dependent variable: WFH, 2024. Column 2 adds family and column 3 job characteristics; all coefficients in Appendix Table~\ref{tab:app_determinants}. With robust standard errors. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\textit{Notes:} Dependent variable: WFH, PSFD RR2024. Column 2 adds family and column 3 job characteristics and industry fixed effects. Reference categories: junior high or below; northern Taiwan; employee. Robust standard errors in parentheses. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
 \end{minipage}
 \end{table}

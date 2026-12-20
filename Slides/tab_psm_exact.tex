@@ -1,0 +1,41 @@
+% Slide version of Table/tab_psm_exact.tex, with the conflict panel first.
+\begin{table}[!htb]
+\centering
+\caption{Propensity score matching within employment type}
+\label{tab:psmexact}
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+ & (1) & (2) & (3) & (4) \\
+ & Baseline & Within & Employees & Non- \\
+ & PSM & job type &  & employees \\
+\midrule
+\multicolumn{5}{l}{\textit{Panel A. Work--family conflict (conflict module)}} \\
+Work-to-family conflict (1--5) & $-0.298^{**}$ & $-0.193$ & $-0.245$ & $-0.157$ \\
+ & (0.115) & (0.119) & (0.169) & (0.164) \\
+\quad Too tired after work (1--5) & $-0.443^{***}$ & $-0.303^{**}$ & $-0.367^{*}$ & $-0.257$ \\
+ & (0.124) & (0.128) & (0.184) & (0.177) \\
+Family-to-work conflict (1--5) & $-0.115$ & $-0.038$ & $-0.245^{*}$ & $0.109$ \\
+ & (0.102) & (0.101) & (0.140) & (0.139) \\
+Matched pairs & 122 & 119 & 49 & 70 \\
+\addlinespace
+\multicolumn{5}{l}{\textit{Panel B. Subjective well-being (all workers)}} \\
+Happiness (1--7) & $0.352^{***}$ & $0.440^{***}$ & $0.569^{**}$ & $0.408^{***}$ \\
+ & (0.106) & (0.117) & (0.235) & (0.135) \\
+Quality of life (1--7) & $0.117$ & $0.274^{**}$ & $0.333$ & $0.259^{**}$ \\
+ & (0.103) & (0.110) & (0.209) & (0.128) \\
+Job satisfaction (1--4) & $0.164^{***}$ & $0.064$ & $0.192$ & $0.030$ \\
+ & (0.051) & (0.053) & (0.117) & (0.059) \\
+Family-life satisfaction (1--4) & $0.039$ & $0.100^{**}$ & $0.118$ & $0.096^{*}$ \\
+ & (0.048) & (0.050) & (0.111) & (0.057) \\
+Matched pairs & 258 & 253 & 52 & 201 \\
+\bottomrule
+\end{tabular}
+}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} Column 1 is column 3 of Table~\ref{tab:olspsm}. Columns 2--4 split workers into employees and non-employees (self-employed, employers, and family workers), estimate the propensity score of Table~\ref{tab:olspsm} separately in each group, and match 1:1 only within the group (caliper 0.2 SD of the group's logit score). Column 2 pools the pairs of both groups; columns 3 and 4 report each group. Workers with missing employment type are excluded from columns 2--4. Post-matching standardized differences for all workers (columns 1 and 2, respectively): employee status $-1.52$ and $0.00$, number of children $0.26$ and $0.27$, and married $0.16$ and $0.16$. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\end{minipage}
+\end{table}

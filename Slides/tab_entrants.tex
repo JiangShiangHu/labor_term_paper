@@ -1,0 +1,42 @@
+% Slide version of Table/tab_entrants.tex, with the conflict panel first.
+\begin{table}[!htb]
+\centering
+\caption{Outcomes before and after entry into WFH: entrants versus always-commuters}
+\label{tab:entrants}
+% \small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+ & \multicolumn{2}{c}{Entrants} & \multicolumn{2}{c}{Always-commuters} & \multicolumn{3}{c}{Difference} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+ & Before & After & Before & After & Before & After & DID \\
+\midrule
+\multicolumn{8}{l}{\textit{Panel A. Work--family conflict, 2020 to 2024}} \\
+Work-to-family conflict (1--5) & $2.80$ & $2.12$ & $2.61$ & $2.37$ & $0.186$ & $-0.246$ & $-0.431^{*}$ \\
+ &  &  &  &  & (0.157) & (0.171) & (0.220) \\
+Too tired after work to do family duties & $2.81$ & $2.03$ & $2.69$ & $2.45$ & $0.125$ & $-0.422^{**}$ & $-0.548^{**}$ \\
+ &  &  &  &  & (0.175) & (0.180) & (0.250) \\
+Family-to-work conflict (1--5) & $2.00$ & $1.64$ & $2.01$ & $1.87$ & $-0.006$ & $-0.231^{*}$ & $-0.225^{*}$ \\
+ &  &  &  &  & (0.098) & (0.120) & (0.127) \\
+\addlinespace
+\multicolumn{8}{l}{\textit{Panel B. Subjective well-being, 2016--2024}} \\
+Happiness (1--7) & $5.08$ & $5.01$ & $4.97$ & $4.96$ & $0.109$ & $0.050$ & $-0.058$ \\
+ &  &  &  &  & (0.067) & (0.069) & (0.066) \\
+Quality of life (1--7) & $5.02$ & $4.91$ & $5.01$ & $4.98$ & $0.011$ & $-0.069$ & $-0.080$ \\
+ &  &  &  &  & (0.069) & (0.073) & (0.072) \\
+Job satisfaction (1--4) & $3.04$ & $3.07$ & $2.99$ & $2.99$ & $0.055^{*}$ & $0.078^{**}$ & $0.023$ \\
+ &  &  &  &  & (0.030) & (0.031) & (0.035) \\
+Family-life satisfaction (1--4) & $3.15$ & $3.19$ & $3.18$ & $3.15$ & $-0.025$ & $0.044$ & $0.068^{**}$ \\
+ &  &  &  &  & (0.029) & (0.031) & (0.034) \\
+\midrule
+Entrants (Panel A / Panel B) & \multicolumn{7}{c}{32 / 385--387} \\
+Always-commuter pairs (Panel A / Panel B) & \multicolumn{7}{c}{2,899--2,918 / 13,120--13,169} \\
+\bottomrule
+\end{tabular}
+}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} Entrants commute at one observation of the Table~\ref{tab:fe} sample and work from home at the next; only each worker's first entry is used.Difference is the entrant mean minus the always-commuter mean, and DID is the After difference minus the Before difference. Standard errors clustered by individual. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\end{minipage}
+\end{table}

@@ -3,6 +3,49 @@
 \usepackage{graphicx}
 \usepackage{etoolbox}
 
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{adjustbox}
+
+% Cancel the left padding of the full-width panel heading cell.
+\newcommand{\slidetablepanel}[1]{\kern-\tabcolsep\textbf{#1}}
+
+% Keep manuscript inputs intact and restyle only their panel headings.
+\ExplSyntaxOn
+\NewDocumentCommand{\boldslidetablepanels}{}
+  {
+    \cs_set_eq:NN \slide_table_textit:n \textit
+    \cs_set_protected:Npn \textit ##1
+      {
+        \regex_match:nnTF { \A Panel \s+ [A-Z] [.:] } {##1}
+          { \slidetablepanel{##1} }
+          { \slide_table_textit:n {##1} }
+      }
+  }
+\ExplSyntaxOff
+
+% Lay out the table and its notes at the same width before fitting the slide.
+\newsavebox{\papertablebox}
+\NewDocumentCommand{\fitpapertable}{O{6.5in} O{0.80\textheight} +m}{%
+  \centering
+  \setbeamertemplate{caption}[numbered]%
+  \begin{lrbox}{\papertablebox}
+    \begin{minipage}{#1}
+      \renewcommand{\arraystretch}{1.12}%
+      \boldslidetablepanels
+      \RenewDocumentEnvironment{tabular}{O{c}m}
+        {\csname tabular*\endcsname{\linewidth}[##1]{@{\extracolsep{\fill}}##2@{}}}
+        {\csname endtabular*\endcsname}%
+      #3
+    \end{minipage}
+  \end{lrbox}%
+  \adjustbox{max totalsize={\linewidth}{#2}}{\usebox{\papertablebox}}\par
+}
+
+% Use this command for all slide navigation buttons.
+\newcommand{\slidenav}[2][]{\par\noindent\makebox[\linewidth][s]{#1\hfill#2}\par}
+
 % Style
 \usetheme{Madrid}
 \setbeamertemplate{blocks}[rounded]
@@ -45,37 +88,37 @@
 
 \begin{frame}{Motivation}
 \begin{itemize}
-    \item Flexible work arrangements are increasingly common.
-    \item Working from home (WFH); additional 5 holidays since 2025.
+    \item Flexible work arrangements are increasingly common in Taiwan.
+    \item For instance, working from home (WFH).
     \item \textcolor{Orange}{($+$) Family conflict $\downarrow$, happiness $\uparrow$}
-    \item ($-$) Operating cost $\uparrow$
 \end{itemize}
 
 \vspace{0.5em}
 \centering
-\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{Figure/holiday-is-coming-5ba9af.jpg}
+\includegraphics[width=\linewidth,height=0.55\textheight,keepaspectratio]{Figure/holiday-is-coming-5ba9af.jpg}\par
+{\scriptsize Source: \href{https://makeameme.org/meme/holiday-is-coming-5ba9af}{Make a Meme, \textit{Holiday Is Coming FINALLY!!!}}\par}
 \end{frame}
 
 
 \begin{frame}{Research Questions}
 \begin{itemize}
-    \item Does \textbf{work flexibility} causally \textcolor{Orange}{\textbf{reduce family conflict}}?
+    \item 1. Does \textbf{working from home} causally \textcolor{Orange}{\textbf{reduce family conflict}}?
 \end{itemize}
 \vspace{1.5em}
 \[
-\mathrm{Conflict}_{it} = \beta_1\,\mathrm{Flexible}_{it} + X_{it}'\gamma_1 + \varepsilon_{it}
+\mathrm{Conflict}_{it} = \beta_1\,\mathrm{WFH}_{it} + X_{it}'\gamma_1 + \varepsilon_{it}
 \]
 \vspace{-0.5em}
 \begin{itemize}
     \item Hypothesis 1: $\beta_1 < 0$ (conflict decreases)
 \end{itemize}
-\vspace{2.5em}
+\vspace{1.25em}
 \begin{itemize}
-    \item Does \textbf{work flexibility} causally \textcolor{Orange}{\textbf{improve well-being}}?
+    \item 2. Does \textbf{working from home} causally \textcolor{Orange}{\textbf{improve well-being}}?
 \end{itemize}
 \vspace{1.5em}
 \[
-\mathrm{WellBeing}_{it} = \beta_2\,\mathrm{Flexible}_{it} + X_{it}'\gamma_2 + \nu_{it}
+\mathrm{WellBeing}_{it} = \beta_2\,\mathrm{WFH}_{it} + X_{it}'\gamma_2 + \nu_{it}
 \]
 \vspace{-0.5em}
 \begin{itemize}
@@ -83,153 +126,531 @@
 \end{itemize}
 \end{frame}
 
+% Figures from the former PSFD and What We Measure slides.
+% \includegraphics[width=0.68\textwidth]{Figure/fig_wfh_share.pdf}
+% \includegraphics[height=6.8cm]{Figure/fig_availability.pdf}
+
+\begin{frame}{Panel Study of Family Dynamics (PSFD)}
+\footnotesize
+\textbf{Source:} Academia Sinica, via SRDA\\
+Taiwanese families interviewed every two years, across five waves from 2016 to 2024.
+
+\vspace{0.5em}
+\centering
+\renewcommand{\arraystretch}{1.04}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\makebox[\linewidth][c]{%
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.15cm}>{\raggedright\arraybackslash}p{7.45cm}@{}}
+\toprule
+\textbf{Variable} & \textbf{Definition and coding} \\
+\midrule
+\mbox{\key{X: Work from home (WFH)}} & $1$ = works at own residence, $0$ = commutes. \\
+\midrule
+\key{Y: Work--family conflict} & Higher scores indicate more conflict. 1--5 scale. \\[1.5pt]
+Work $\rightarrow$ family & (i) Too tired after work to do family duties. \\
+ & (ii) Work takes too much time for family duties. \\[1.5pt]
+Family $\rightarrow$ work & (i) Too tired at work because of family care. \\
+ & (ii) \mbox{Family matters make it hard to focus at work.} \\
+\midrule
+\key{Y: Well-being} & Higher scores indicate better well-being. \\[1.5pt]
+Happiness & 1--7 scale. \\[1.5pt]
+Quality of life & 1--7 scale. \\[1.5pt]
+Job satisfaction & 1--4 scale. \\[1.5pt]
+Family-life satisfaction & 1--4 scale. \\
+\bottomrule
+\end{tabular}}
+
+\vspace{0.4em}
+\makebox[\linewidth][c]{%
+  \begin{minipage}{\dimexpr11.6cm+2\tabcolsep\relax}
+    \raggedright\scriptsize
+    \textit{Note.} Work--family conflict: 2020 and 2024 only. All other listed variables: all five waves.
+  \end{minipage}%
+}
+\end{frame}
+
+% \begin{frame}{Control Variables}
+% \small
+% \begin{block}{Main specification (PSM and OLS)}
+% \renewcommand{\arraystretch}{1.25}
+% \begin{tabular}{@{}p{2.3cm}p{8.2cm}@{}}
+% \key{Demographic} & gender, age, education \\
+% \key{Region} & where the household lives \\
+% \end{tabular}
+% \end{block}
+% \vspace{0.3em}
+% \begin{block}{Not in the main specification}
+% \renewcommand{\arraystretch}{1.25}
+% \begin{tabular}{@{}p{4.6cm}p{5.9cm}@{}}
+% \key{Family} & Marital status, children, parents (balance table only) \\
+% \key{Income, hours} & Possible ``bad controls'': WFH may \emph{cause} them $\rightarrow$ appendix check \\
+% \key{Employment type, industry} & Employee share differs (22\% vs.\ 84\%) $\rightarrow$ appendix check \\
+% \end{tabular}
+% \end{block}
+% \vspace{0.3em}
+% {\footnotesize Full variable list: see appendix.}
+% \end{frame}
+ 
+ 
+% Manuscript results from Section 4 onward.
+
+\begin{frame}{Working from Home by Wave and Employment Type}
+\centering
+\includegraphics[width=\linewidth,height=0.65\textheight,keepaspectratio,trim=0 0 0 15bp,clip]{Figure/fig_wfh_rate.pdf}\par
+\vspace{0.35em}
+{\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{0.96\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Survey wave & 2016 & 2018 & 2020 & 2022 & 2024 \\
+\midrule
+WFH workers & 297 & 440 & 344 & 366 & 271 \\
+All respondents & 3,497 & 4,906 & 4,509 & 4,534 & 4,346 \\
+\bottomrule
+\end{tabular*}\par}
+\end{frame}
+
+% Keep manuscript table numbers while presenting Table 4 before Table 3.
+\setcounter{table}{3}
+\begin{frame}[label=summary-demographics]{Summary Statistics: Demographic Characteristics}
+% Presentation version of Table/tab_summary.tex.
+\fitpapertable{%
+\begin{table}[!htb]
+\centering
+\caption{Summary statistics by work-from-home status, PSFD 2024}
+\label{tab:summary}
+% \footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & All & WFH & Commuters & Difference \\
+\midrule
+\multicolumn{5}{l}{\slidetablepanel{Panel A. Demographic characteristics (propensity-score covariates)}} \\
+Female & $0.45$ & $0.50$ & $0.44$ & $0.05^{*}$ \\
+Age & $41.97$ & $45.61$ & $41.73$ & $3.89^{***}$ \\
+\addlinespace[5pt]
+Graduate school & $0.18$ & $0.14$ & $0.18$ & $-0.05^{**}$ \\
+College & $0.57$ & $0.56$ & $0.57$ & $-0.00$ \\
+Senior high & $0.20$ & $0.21$ & $0.20$ & $0.01$ \\
+Junior high or below & $0.05$ & $0.09$ & $0.05$ & $0.04^{**}$ \\
+\addlinespace[5pt]
+North & $0.51$ & $0.41$ & $0.51$ & $-0.11^{***}$ \\
+Central & $0.22$ & $0.25$ & $0.22$ & $0.04$ \\
+South & $0.25$ & $0.30$ & $0.25$ & $0.05^{*}$ \\
+East & $0.02$ & $0.04$ & $0.02$ & $0.02$ \\
+Outlying islands & $0.00$ & $0.00$ & $0.00$ & $0.00$ \\
+\bottomrule
+\end{tabular}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} PSFD RR2024 workers; outcomes are compared in Table~\ref{tab:outcomes}. Binary variables are shares. Difference: WFH minus commuter mean (Welch $t$-test). * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\end{minipage}
+\end{table}
+}
+\slidenav{\hyperlink{summary-family-job}{\beamergotobutton{Table 4 (continued)}}}
+\end{frame}
+
+\setcounter{table}{2}
+\begin{frame}{Outcomes of WFH workers and commuters, PSFD 2024}
+% Presentation version of Table/tab_indep_raw_difference.tex.
+\fitpapertable{%
+\begin{table}[!htb]
+\centering
+\caption{Outcomes of WFH workers and commuters, PSFD 2024}
+\label{tab:outcomes}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & All & WFH & Commuters & Difference \\
+\midrule
+\multicolumn{5}{l}{\slidetablepanel{Panel A. Work--family conflict (conflict module)}} \\
+Work-to-family conflict index (1--5) & $2.36$ & $2.08$ & $2.37$ & $-0.29^{***}$ \\
+\quad Too tired after work (1--5) & $2.45$ & $2.05$ & $2.46$ & $-0.42^{***}$ \\
+Family-to-work conflict index (1--5) & $1.84$ & $1.74$ & $1.85$ & $-0.11$ \\
+Number of workers & 3,746 & 130 & 3,616 & \\
+\addlinespace
+\multicolumn{5}{l}{\slidetablepanel{Panel B. Subjective well-being (all workers)}} \\
+Happiness (1--7) & $5.06$ & $5.32$ & $5.04$ & $0.29^{***}$ \\
+Quality of life (1--7) & $5.06$ & $5.24$ & $5.05$ & $0.19^{***}$ \\
+Job satisfaction (1--4) & $3.03$ & $3.16$ & $3.02$ & $0.13^{***}$ \\
+Family-life satisfaction (1--4) & $3.16$ & $3.26$ & $3.16$ & $0.10^{***}$ \\
+Number of workers & 4,346 & 271 & 4,075 & \\
+\bottomrule
+\end{tabular}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} PSFD RR2024 workers; Panel A covers the conflict module. Difference: WFH minus commuter mean (Welch $t$-test). * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\end{minipage}
+\end{table}
+}
+\end{frame}
+
 \begin{frame}{Endogeneity}
-\textbf{Our estimating equation (example outcome: conflict):}
+
 \[
-\mathrm{Conflict}_{it} = \beta_1\,\mathrm{Flexible}_{it} + X_{it}'\gamma_1 + \varepsilon_{it}
+\mathrm{Conflict}_{it} = \beta_1\,\mathrm{WFH}_{it} + X_{it}'\gamma_1 + \varepsilon_{it}
 \]
+\smallskip
+\[
+\mathrm{WellBeing}_{it} = \beta_2\,\mathrm{WFH}_{it} + X_{it}'\gamma_2 + \nu_{it}
+\]
+\medskip
 
 \begin{wideitemize}
-    \item Key threat: $\mathbb{E}[\varepsilon_{it}\mid \mathrm{Flexible}_{it},X_{it}] \neq 0$.
-    \item If  worker ability $A_i$ $\uparrow$ causes $\mathrm{Flexible}_{it} \uparrow$ and $\mathrm{Conflict}_{it} \downarrow$, 
-    \\then OLS makes overstates conflict reduction $\beta_1$.
+    \item Key threat: $\mathbb{E}[\varepsilon_{it} (\nu_{it}) \mid \mathrm{WFH}_{it},X_{it}] \neq 0$.
+    \item \textbf{Omitted variables}: if ability causes $\mathrm{WFH}_{it} \uparrow$ and $\mathrm{Conflict}_{it} \downarrow$,
+    \vspace{-1em}
+    \item then OLS overstates conflict reduction $\beta_1$.
+    \item \textbf{Self-selection}: if happier people tend to choose WFH,
+    \vspace{-1em}
+    \item then OLS overstates reported well-being increase $\beta_2$.
 \end{wideitemize}
 \end{frame}
 
-\begin{frame}{Ideal Experiment}
-\begin{wideitemize}
-    \item Randomly assign workers to \textbf{flexible work} vs. \textbf{inflexible work}.
-    \item However, it is not plausible in the real world.
-\end{wideitemize}
-\end{frame}
 
-\begin{frame}{Empirical Strategy I: Propensity Score Matching (PSM)}
+\begin{frame}[label=psm-strategy]{Empirical Strategy I: Propensity Score Matching (PSM)}
 
 \begin{itemize}
+
     \item \textbf{Intuition:} Compare workers with similar
     observed characteristics \\but different work arrangements.
 
     \item \textbf{Method:} Match workers based on propensity scores:
     \[
-        p(X_i) = \Pr(Flexible_i = 1 \mid X_i)
+        p(X_i) = \Pr(\mathrm{WFH}_i = 1 \mid X_i)
     \]
+    \item \textbf{Matching covariates:} Gender, age, education, and region.
+    \item \textbf{Purpose:} Reduce selection bias on observables.
+    % \item \textbf{Assumption:} Conditional independence and common support.
 
-    \item \textbf{Assumption:}
-    Conditional independence and common support.
-
-    \item \textbf{Limitation:}
-    Cannot account for unobserved confounders.
+    % \item \textbf{Limitation:} Cannot account for unobserved confounders.
 \end{itemize}
 
+\slidenav{\hyperlink{psm-common-support}{\beamergotobutton{Common Support}}}
+\end{frame}
+
+\setcounter{table}{4}
+\begin{frame}{Well-Being in 2024: Propensity Score Matching}
+\fitpapertable{\input{Slides/tab_ols_psm}}
+\end{frame}
+
+\begin{frame}[label=psm-to-fe]{From Matching to Individual Fixed Effects}
+\begin{wideitemize}
+    \item \textbf{Baseline PSM versus OLS with controls:}
+    \begin{itemize}
+        \item Work--family conflict estimates are similar.
+        \item Happiness and job satisfaction gaps are larger under PSM.
+        \item Quality of life and family-life satisfaction gaps are smaller under PSM.
+    \end{itemize}
+    \item \textbf{Selection remains.} Baseline PSM omitted employment~type, marital~status, and parenthood.
+\end{wideitemize}
+\slidenav{%
+  \hyperlink{psm-covariate-balance}{\beamergotobutton{Covariate Balance (Table 6)}}%
+  \quad\hyperlink{psm-within-employment}{\beamergotobutton{Job Type and Family Structure (Table 7)}}%
+}
 \end{frame}
 
 \begin{frame}{Empirical Strategy II: Panel Fixed Effects (FE)}
 
 \begin{itemize}
+
+
     \item \textbf{Intuition:} Compare the same individual
     as their work arrangements change over time.
 
     \item \textbf{Method:} Control for individual and year fixed effects.
     \[
-        Y_{it} = \beta Flexible_{it}
+        Y_{it} = \beta WFH_{it}
         + X_{it}'\gamma + \alpha_i + \delta_t + \varepsilon_{it}
     \]
+    \item \textbf{Purpose:} Remove unobserved confounders.
+%\item \textbf{Assumption:} unobserved shocks are unrelated to work arrangements in any period, conditional on controls and fixed effects.
 
-\item \textbf{Assumption:}
-unobserved shocks are unrelated to work arrangements
-in any period, conditional on controls and fixed effects.
-
-    \item \textbf{Limitation:}
-    Cannot account for unobserved time-varying confounders.
+    %\item \textbf{Limitation:} Cannot account for unobserved time-varying confounders.
 \end{itemize}
 
 \end{frame}
 
-% Needs: \usepackage{graphicx}, \key command, Figure/fig_wfh_share.pdf, Figure/fig_availability.pdf
- 
+\setcounter{table}{7}
+\begin{frame}{Pooled OLS and Individual Fixed Effects}
+\fitpapertable{\input{Slides/tab_fe}}
+\end{frame}
 
-\begin{frame}{Panel Study of Family Dynamics (PSFD)}
+\begin{frame}[label=method-comparison-intro]
+\centering
+\includegraphics[width=\linewidth,height=0.81\textheight,keepaspectratio]{Slides/poof-it-was-gone.jpg}\par
+\vspace{0.3em}
+{\scriptsize Source: \href{https://imgflip.com/i/5lowah}{Holrenee11, Imgflip}. Original artwork: \href{https://www.anyaboz.com/the-persian-cat}{Anya Boz, \textit{Persian Cat Room Guardian}}.\par}
+\slidenav{\hyperlink{wfh-method-comparison}{\beamergotobutton{Compare Estimates Across Methods}}}
+\end{frame}
+
+\begin{frame}{From Fixed Effects to First WFH Entry (DiD)}
 \begin{wideitemize}
-    \item \textbf{Source:} Institute of Sociology, Academia Sinica (via SRDA)
-    \item \textbf{Design:} \key{Panel} of Taiwanese families, re-interviewed every 2 years; 5 waves, 2016--2024
-    \item \textbf{Covers:} work arrangements, family relations, well-being
+    \item Individual FE: little evidence of changes in conflict or well-being.
+    \item The FE estimate uses both entries into and exits from WFH, which may be asymmetric.
+    \item We use DiD to estimate changes associated with first entry into WFH.
 \end{wideitemize}
-\vspace{0.3em}
-\centering
-\includegraphics[width=0.68\textwidth]{Figure/fig_wfh_share.pdf}
- 
-{\footnotesize Share of workers who work at home (commute question), by wave.}
-\end{frame}
- 
-\begin{frame}{What We Measure: X and Y}
-\centering
-\footnotesize
-\key{X} = work flexibility (main: work at home) \quad $\rightarrow$ \quad \key{Y} = work--family conflict, well-being
- 
-\vspace{0.2em}
-\includegraphics[height=6.8cm]{Figure/fig_availability.pdf}
 \end{frame}
 
- \begin{frame}{Variable Definitions and Coding}
-\footnotesize
+\begin{frame}{Empirical Strategy III: Difference-in-Differences (DID)}
+\begin{itemize}
+    \item \textbf{Intuition:} Compare first-time WFH entrants with always-commuters.
+    \item \textbf{Method:}
+    \[
+        \widehat{\mathrm{DID}} =
+        (\bar Y_{\mathrm{after}}-\bar Y_{\mathrm{before}})_{\mathrm{entrants}}
+        -
+        (\bar Y_{\mathrm{after}}-\bar Y_{\mathrm{before}})_{\text{always commuters}}
+    \]
+    \item \textbf{Purpose:} Isolate the first entry effect.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[label=wfh-entry-did]{Well-Being and Work--Family Conflict at WFH Entry}
+\fitpapertable[7.1in][0.76\textheight]{\input{Slides/tab_entrants}}
+\slidenav{\hyperlink{wfh-exit-did}{\beamergotobutton{DID at WFH Exit}}}
+\end{frame}
+
+\begin{frame}{Conclusion}
+\begin{wideitemize}
+    \item In 2024, matched WFH workers are happier and report less \mbox{work-to-family conflict}. The reverse-direction gap is insignificant.
+    \item With individual FE, all four well-being estimates are close to zero. The only suggestive finding is less after-work fatigue.
+    \item At first WFH entry, conflict falls both ways and \mbox{family-life satisfaction} rises 0.068 points (2.2\% of entrants' pre-entry mean).
+\end{wideitemize}
+\end{frame}
+
+\begin{frame}[label=extension]{Extension (will be included in term paper)}
+\slidenav[Mechanism]{\hyperlink{wfh-channels}{\beamergotobutton{Table 10}}}
+\medskip
+\slidenav[Heterogeneous Effects]{\hyperlink{wfh-heterogeneity}{\beamergotobutton{Table 11}}}
+\medskip
+\slidenav[WFH Preference across Occupations]{\hyperlink{wfh-occupation-preferences}{\beamergotobutton{Figure}}}
+\medskip
+\slidenav[Robustness Check on Job Satisfaction]{\hyperlink{remote-satisfaction-robustness}{\beamergotobutton{Table 20}}}
+\medskip
+\slidenav[Literature Review]{%
+  \hyperlink{lit-observational}{\beamergotobutton{Observational}}%
+  \enspace\hyperlink{lit-rct}{\beamergotobutton{RCT}}%
+  \enspace\hyperlink{lit-meta}{\beamergotobutton{Meta-analysis}}%
+}
+\end{frame}
+
+\begin{frame}{Thank You}
 \centering
-\begin{tabular}{p{4.2cm}p{6.8cm}}
-\hline
-\textbf{Variable} & \textbf{Definition} \\
-\hline
-\multicolumn{2}{l}{\key{X: Work flexibility}} \\
-\hspace{0.8em}Work at home & $1$ = works at home; $0$ = commutes \\
-\hspace{0.8em}Weekly working hours & Hours worked per week \\
-\hspace{0.8em}Flexibility items & Decide working hours; leave work for family matters; hours worked outside the workplace \\
-\hline
-\multicolumn{2}{l}{\key{Y: Work--family conflict}} \\
-\hspace{0.8em}Work-to-family conflict & (i) too tired after work to do family duties; (ii) work takes too much time for family duties \\
-\hspace{0.8em}Family-to-work conflict & (iii) too tired at work because of family care; (iv) hard to concentrate at work because of family \\
-\hline
-\multicolumn{2}{l}{\key{Y: Well-being}} \\
-\hspace{0.8em}Happiness, quality of life & 1--7 scale \\
-\hspace{0.8em}Job, family-life satisfaction & 4-point scale (reverse coded) \\
-\hline
-\end{tabular}
- 
-\vspace{0.6em}
-\raggedright
-\key{Note:} satisfaction $\uparrow$ = better; conflict $\uparrow$ = worse.
-\end{frame} 
- 
-\begin{frame}{Control Variables}
-\small
-\begin{block}{Main specification (PSM and OLS)}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}p{2.3cm}p{8.2cm}@{}}
-\key{Demographic} & gender, age, education \\
-\key{Region} & where the household lives \\
-\end{tabular}
-\end{block}
-\vspace{0.3em}
-\begin{block}{Not in the main specification}
-\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}p{4.6cm}p{5.9cm}@{}}
-\key{Family} & Marital status, children, parents (balance table only) \\
-\key{Income, hours} & Possible ``bad controls'': WFH may \emph{cause} them $\rightarrow$ appendix check \\
-\key{Employment type, industry} & Employee share differs (22\% vs.\ 84\%) $\rightarrow$ appendix check \\
-\end{tabular}
-\end{block}
-\vspace{0.3em}
-{\footnotesize Full variable list: see appendix.}
+{\Large Thank you for listening.\par}
+\vspace{0.8em}
+{\large We welcome any feedback.\par}
 \end{frame}
- 
- 
-\begin{frame}{Discussion}
-    \begin{itemize}
-        \item Thank you for your listening. Welcome any suggestions.
-    \end{itemize}
-\end{frame}
-
-
 
 % Appendix
+\appendix
+% In the order first mentioned in the main presentation.
+% Repeat the manuscript table number for the continuation.
+\setcounter{table}{3}
+\begin{frame}[label=summary-family-job]{Appendix: Family and Job Characteristics}
+% Presentation version of Table/tab_summary.tex.
+\fitpapertable{%
+\begin{table}[!htb]
+\centering
+\caption{Summary statistics by work-from-home status, PSFD 2024 (continued)}
+% \footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+ & All & WFH & Commuters & Difference \\
+\midrule
+\multicolumn{5}{l}{\slidetablepanel{Panel B. Family characteristics (not in the propensity score)}} \\
+Married & $0.56$ & $0.64$ & $0.56$ & $0.09^{***}$ \\
+Number of children & $1.05$ & $1.46$ & $1.03$ & $0.43^{***}$ \\
+Has child under 6 & $0.16$ & $0.17$ & $0.16$ & $0.01$ \\
+Lives with a parent & $0.33$ & $0.25$ & $0.34$ & $-0.09^{***}$ \\
+\addlinespace
+\multicolumn{5}{l}{\slidetablepanel{Panel C. Job characteristics (not in the propensity score)}} \\
+Log monthly income & $10.70$ & $9.76$ & $10.75$ & $-1.00^{***}$ \\
+Weekly work hours & $43.33$ & $44.93$ & $43.23$ & $1.70$ \\
+\addlinespace[5pt]
+Employee & $0.80$ & $0.22$ & $0.84$ & $-0.61^{***}$ \\
+Self-employed / employer & $0.13$ & $0.55$ & $0.11$ & $0.44^{***}$ \\
+Family worker & $0.07$ & $0.23$ & $0.06$ & $0.17^{***}$ \\
+\addlinespace[5pt]
+Manufacturing \& construction & $0.36$ & $0.19$ & $0.37$ & $-0.18^{***}$ \\
+Trade, transport \& food & $0.23$ & $0.32$ & $0.23$ & $0.10^{***}$ \\
+ICT, finance \& professional & $0.12$ & $0.20$ & $0.12$ & $0.09^{***}$ \\
+Public admin., education \& health & $0.18$ & $0.10$ & $0.18$ & $-0.08^{***}$ \\
+\bottomrule
+\end{tabular}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} PSFD RR2024 workers; outcomes are compared in Table~\ref{tab:outcomes}. Binary variables are shares. Difference: WFH minus commuter mean (Welch $t$-test). * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\end{minipage}
+\end{table}
+}
+\slidenav{\hyperlink{summary-demographics}{\beamerreturnbutton{Back to Table 4}}}
+\end{frame}
+
+\begin{frame}[label=psm-common-support]{Appendix: Propensity Score Overlap}
+\centering
+\includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{Figure/fig_pscore_matched.pdf}\par
+\slidenav{\hyperlink{psm-strategy}{\beamerreturnbutton{Back to PSM Strategy}}}
+\end{frame}
+
+\setcounter{table}{5}
+\begin{frame}[label=psm-covariate-balance]{Appendix: Covariate Balance Before and After Matching}
+\fitpapertable{\input{Table/tab_balance}}
+\slidenav{\hyperlink{psm-to-fe}{\beamerreturnbutton{Back to Matching and FE}}}
+\end{frame}
+
+\setcounter{table}{6}
+\begin{frame}[label=psm-within-employment]{Appendix: Matching by Job Type and Family Structure}
+\fitpapertable{\input{Slides/tab_app_psm_family}}
+\slidenav{\hyperlink{psm-to-fe}{\beamerreturnbutton{Back to Matching and FE}}}
+\end{frame}
+
+\begin{frame}[label=wfh-method-comparison]{Appendix: WFH Estimates Across Methods}
+\centering
+\includegraphics[width=\linewidth,height=0.76\textheight,keepaspectratio]{Figure/fig_method_compare.pdf}
+\slidenav{\hyperlink{method-comparison-intro}{\beamerreturnbutton{Back to Method Comparison Intro}}}
+\end{frame}
+
+\setcounter{table}{20}
+\begin{frame}[label=wfh-exit-did]{Appendix: Difference-in-Differences at WFH Exit}
+\fitpapertable[7.5in][0.76\textheight]{\input{Slides/tab_app_exit}}
+\slidenav{\hyperlink{wfh-entry-did}{\beamerreturnbutton{Back to WFH Entry DID}}}
+\end{frame}
+
+\setcounter{table}{9}
+\begin{frame}[label=wfh-channels]{Appendix: Time Use, Income, and Health}
+\fitpapertable{\input{Table/tab_channels}}
+\slidenav{\hyperlink{extension}{\beamerreturnbutton{Back to Extension}}}
+\end{frame}
+
+\setcounter{table}{10}
+\begin{frame}[label=wfh-heterogeneity]{Appendix: WFH by Gender and Family Status}
+\fitpapertable[7.1in][0.76\textheight]{\input{Table/tab_hetero}}
+\slidenav{\hyperlink{extension}{\beamerreturnbutton{Back to Extension}}}
+\end{frame}
+
+\begin{frame}[label=wfh-occupation-preferences]{Appendix: Remote and Hybrid Work Preferences}
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{Figure/fig_labor_preferences.pdf}
+\slidenav{\hyperlink{extension}{\beamerreturnbutton{Back to Extension}}}
+\end{frame}
+
+\setcounter{table}{19}
+\begin{frame}[label=remote-satisfaction-robustness]{Appendix: Remote Work and Job Satisfaction}
+\fitpapertable[6.5in][0.75\textheight]{%
+\begin{table}[H]
+\centering
+\caption{Actual remote arrangements and overall job satisfaction}
+\label{tab:app_labor_satisfaction}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Specification & Arrangement & Coefficient & 95\% CI & $p$-value\\
+\midrule
+Unweighted & Full & 0.357 & [0.092, 0.623] & 0.008\\
+ & Partial & 0.117 & [$-0.009$, 0.244] & 0.068\\
+Weighted & Full & 0.172 & [$-0.160$, 0.503] & 0.310\\
+ & Partial & 0.228 & [0.071, 0.385] & 0.005\\
+\midrule
+Weighted, excluding & Full & 0.181 & [$-0.150$, 0.513] & 0.284\\
+health/social-work professionals & Partial & 0.224 & [0.066, 0.382] & 0.005\\
+\bottomrule
+\end{tabular}
+\par\vspace{5pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} The reference group is non-remote work. Controls are gender, age group, education, and work county/city. The full sample has 4,085 respondents. The exclusion check removes 103 professionals in human health and social work ($N=3,982$). All intervals and $p$-values use HC1 robust standard errors and normal approximations, without adjusting for the full survey~design. The \mbox{full-remote group} has only 21 observations. The coefficients are unadjusted for multiple~testing.
+\end{minipage}
+\end{table}
+}
+\slidenav{\hyperlink{extension}{\beamerreturnbutton{Back to Extension}}}
+\end{frame}
+
+\begin{frame}[label=lit-observational]{Appendix: Literature Review --- Observational Studies}
+\small
+\begin{wideitemize}
+    \item \href{https://doi.org/10.1007/s10902-019-00196-6}{\textbf{Song and Gao (2020), U.S. time diaries.}} Home working was linked to lower net affect, more stress, and less weekday~fatigue.
+    \item \href{https://www.pdrc.keio.ac.jp/en/publications/dp/8517/}{\textbf{Jia and Hagiwara (2023), Japanese household panel.}} Individual~FE reversed the happiness gap, with a significant decline for men.
+    \item \href{https://doi.org/10.1007/s11482-023-10164-1}{\textbf{Yucel and Fan (2023), U.S. national survey.}} Flexibility-supportive workplaces had lower distress, partly through less work--family~conflict.
+    \item \href{https://doi.org/10.1177/21582440251342349}{\textbf{Shin (2025), Japan and Korea.}} Telework was linked to higher job~satisfaction in both countries and higher \mbox{family-to-work conflict} in Japan.
+\end{wideitemize}
+\slidenav{\hyperlink{extension}{\beamerreturnbutton{Back to Extension}}}
+\end{frame}
+
+\begin{frame}[label=lit-rct]{Appendix: Literature Review --- Randomized Trials}
+\begin{wideitemize}
+    \item \href{https://doi.org/10.1093/qje/qju032}{\textbf{Bloom et al. (2015), Chinese call center.}} Working from home four days a week increased job~satisfaction, reduced exhaustion, and raised performance by 13\%.
+    \item \href{https://doi.org/10.1287/mnsc.2023.4767}{\textbf{Angelici and Profeta (2024), Italian firm.}} One day of flexibility in both work location and hours per week improved life satisfaction and increased time spent on household and care tasks.
+    \item Both trials study employees in a single firm under a specific employer-provided arrangement.
+\end{wideitemize}
+\slidenav{\hyperlink{extension}{\beamerreturnbutton{Back to Extension}}}
+\end{frame}
+
+\begin{frame}[label=lit-meta]{Appendix: Literature Review --- Meta-analysis}
+\begin{wideitemize}
+    \item \href{https://doi.org/10.1111/peps.12012}{\textbf{Allen et al. (2013).}} The meta-analysis pools 58 samples for work-to-family conflict and 31 for family-to-work conflict.
+    \item Flexible work arrangements were weakly associated with lower work-to-family conflict ($r=-0.11$). The family-to-work estimate was small ($r=-0.03$), with a confidence interval that included zero.
+    \item The association with work-to-family conflict was weaker for flexibility in work location ($r=-0.07$) than for flexibility in work hours ($r=-0.12$).
+\end{wideitemize}
+\slidenav{\hyperlink{extension}{\beamerreturnbutton{Back to Extension}}}
+\end{frame}
+
+% Other manuscript exhibits, in manuscript order.
+\setcounter{table}{1}
+\begin{frame}{Appendix: Conflict Module Coverage by Job Type}
+\fitpapertable{\input{Table/tab_emptype}}
+\end{frame}
+
+\setcounter{table}{11}
+\begin{frame}{Appendix: Who Works from Home? (PSFD 2024)}
+\fitpapertable{\input{Table/tab_determinants}}
+\end{frame}
+
+\setcounter{table}{12}
+\begin{frame}{Appendix: WFH Determinants, Full Estimates}
+\fitpapertable{\input{Table/tab_app_determinants}}
+\end{frame}
+
+\setcounter{table}{13}
+\begin{frame}{Appendix: Changes That Accompany Entry into WFH}
+\fitpapertable{\input{Table/tab_app_entry}}
+\end{frame}
+
+\setcounter{table}{14}
+\begin{frame}{Appendix: Propensity score model (logit of WFH)}
+\fitpapertable{\input{Table/tab_app_pscore}}
+\end{frame}
+
+\setcounter{table}{15}
+\begin{frame}{Appendix: 2024 Cross-Sectional Robustness}
+\fitpapertable{\input{Slides/tab_app_psm_robust}}
+\end{frame}
+
+\setcounter{table}{16}
+\begin{frame}{Appendix: Individual work--family conflict items}
+\fitpapertable[7.1in]{\input{Table/tab_app_items}}
+\end{frame}
+
+\setcounter{table}{17}
+\begin{frame}{Appendix: WFH Transitions and Concurrent Job Changes}
+\fitpapertable{\input{Table/tab_transitions}}
+\end{frame}
+
+\setcounter{table}{18}
+\begin{frame}{Appendix: Robustness of Well-Being FE Estimates}
+\fitpapertable{\input{Table/tab_fe_robust}}
+\end{frame}
+
+\begin{frame}{Appendix: Event study around entry into WFH}
+\centering
+\includegraphics[width=\linewidth,height=0.76\textheight,keepaspectratio]{Figure/fig_event_study.pdf}
+\end{frame}
+
+% Additional presentation-only tables, in their original order.
 \begin{frame}{Appendix - Samples}
+\fitpapertable[\linewidth]{%
 \small
 \centering
 \begin{tabular}{p{4.3cm}rrp{3.3cm}}
@@ -240,16 +661,17 @@ All respondents & 5,412 & -- \\
 \key{Sample 1}: workers & 4,346 & 271 (6.2\%)  \\
 \key{Sample 2}:  workers \\ with flexibility \& conflict data & 3,746 & 130 (3.5\%) \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.6em}
 \raggedright\footnotesize
 \key{Sample 1}: currently working and answered WFH problem .\\[0.3em]
 \key{Sample 2}: Sample 1 members who were also asked the job-flexibility and work--family.
+}
 \end{frame}
 
-
 \begin{frame}{Appendix - Distribution of Independent Variables}
+\fitpapertable[\linewidth]{%
 \scriptsize
 \centering
 \begin{tabular}{p{4.2cm}p{4.2cm}r}
@@ -273,15 +695,16 @@ Hours outside workplace & $>$ 0 hours & 28.9\% \\
 \hline
 Weekly working hours(N=4,247) & Mean (SD) & 43.33 (12.10) \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.4em}
 \raggedright\tiny
 Work at home and weekly hours: Sample 1. Other items: Sample 2.
+}
 \end{frame}
 
-
 \begin{frame}{Appendix - Distribution of Work--Family Conflict}
+\fitpapertable[\linewidth]{%
 \scriptsize
 \centering
 \setlength{\tabcolsep}{2.5pt}
@@ -296,15 +719,16 @@ Work at home and weekly hours: Sample 1. Other items: Sample 2.
 \hspace{0.8em}(iii) Tired at work from family care & 37.8\% & 37.3\% & 17.4\% & 5.7\% & 1.8\% & 1.96 & 3,729 \\
 \hspace{0.8em}(iv) Hard to focus due to family & 44.8\% & 41.4\% & 11.1\% & 2.0\% & 0.6\% & 1.72 & 3,736 \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.6em}
 \raggedright\footnotesize
 Scale 1 (never) -- 5 (always); higher = more conflict.
+}
 \end{frame}
 
-
 \begin{frame}{Appendix - Distribution of Well-Being}
+\fitpapertable[\linewidth]{%
 \scriptsize
 \centering
 \setlength{\tabcolsep}{3pt}
@@ -315,7 +739,7 @@ Scale 1 (never) -- 5 (always); higher = more conflict.
 Happiness & 1.5\% & 1.5\% & 6.2\% & 18.9\% & 36.1\% & 24.3\% & 11.4\% & 5.06 & 4,342 \\
 Quality of life (past year) & 1.0\% & 2.1\% & 6.8\% & 19.7\% & 33.5\% & 24.4\% & 12.5\% & 5.06 & 4,345 \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.8em}
 \begin{tabular}{lrrrrr}
@@ -325,19 +749,19 @@ Quality of life (past year) & 1.0\% & 2.1\% & 6.8\% & 19.7\% & 33.5\% & 24.4\% &
 Job satisfaction & 16.2\% & 71.9\% & 10.9\% & 1.0\% & 4,334 \\
 Family-life satisfaction & 25.2\% & 67.2\% & 6.4\% & 1.2\% & 4,326 \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.6em}
 \raggedright\footnotesize
 % Sample 1. Satisfaction items are reverse coded in the analysis (higher = more satisfied).
+}
 \end{frame}
 
-
-\begin{frame}{Appendix - Prob 1: Who Answered the Flexibility \& Conflict Items?}
+\begin{frame}{Appendix: Who Answered the Conflict Items?}
+\fitpapertable[\linewidth]{%
 \scriptsize
 \centering
 \setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{0.92}
 \begin{tabular}{lrrrr}
 \hline
 \textbf{Employer type} & \textbf{Workers} & \textbf{In Sample 2} & \textbf{\% of type in S2} & \textbf{\% of Sample 2} \\
@@ -363,15 +787,17 @@ Family-life satisfaction & 25.2\% & 67.2\% & 6.4\% & 1.2\% & 4,326 \\
 \hline
 All workers (Sample 1) & 4,346 & 3,746 & 86.2\% & 100.0\% \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.4em}
 \raggedright\tiny
 Classification uses ``For whom do you work?''\\
 \footnotesize\key{Implication:} Sample 2 is 90.7\% employees $\rightarrow$ results generalize only to employees.
+}
 \end{frame}
 
 \begin{frame}{Appendix - Prob(2): Who Works at Home?}
+\fitpapertable[\linewidth]{%
 \scriptsize
 \centering
 \begin{tabular}{lrrrr}
@@ -399,16 +825,18 @@ Classification uses ``For whom do you work?''\\
 \hline
 All workers (Sample 1) & 4,346 & 271 & 6.2\% & 100.0\% \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.4em}
 \raggedright\scriptsize
 \key{Most WFH workers are self-employed or family workers}: employees are only 22.1\% of all WFH.\\
 But most self-employed still commute: only 25.4\% of them work at home (74.6\% do not).\\
 $\Rightarrow$ WFH vs.\ non-WFH partly compares self-employed vs.\ employees (omitted variable).
+}
 \end{frame}
 
-\begin{frame}{Appendix -Prob3: Flexibility Measures Capture Different Things}
+\begin{frame}{Appendix: Comparing Flexibility Measures}
+\fitpapertable[\linewidth]{%
 \scriptsize
 \centering
 \begin{tabular}{lr@{\hspace{16pt}}r@{\hspace{16pt}}r@{\hspace{16pt}}r}
@@ -420,7 +848,7 @@ Pearson correlations & (1) & (2) & (3) & (4) \\
 (3) Easy to leave for family & 0.11\rlap{$^{***}$} & 0.29\rlap{$^{***}$} & 1 &  \\
 (4) Hours outside workplace & 0.04\rlap{$^{**}$} & 0.16\rlap{$^{***}$} & 0.05\rlap{$^{***}$} & 1 \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.3em}
 {\tiny  N = 3,642--3,747.  $^{**}$ p$<$.05, $^{***}$ p$<$.01.}
@@ -434,19 +862,19 @@ Boss decides working hours & 17.7\% & 52.0\% \\
 Fully decides working hours & 50.0\% & 9.7\% \\
 Zero hours outside workplace & 65.0\% & 71.3\% \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.4em}
 \raggedright\footnotesize
 \key{Low correlations} $\rightarrow$ do not combine into one index; report each measure separately. Most WFH workers report zero hours outside the workplace: home $\neq$ remote work.
+}
 \end{frame}
 
-
 \begin{frame}{Appendix - Descriptive Statistics by WFH: X and Y}
+\fitpapertable[\linewidth]{%
 \scriptsize
 \centering
 \setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{0.92}
 \begin{tabular}{lrrr@{\hspace{16pt}}r}
 \hline
  & \textbf{WFH} & \textbf{Non-WFH} & \textbf{Diff.} & \textbf{N (WFH / non)} \\
@@ -467,20 +895,20 @@ Zero hours outside workplace & 65.0\% & 71.3\% \\
 \hspace{0.8em}Job satisfaction (1--4) & 3.16 & 3.02 & 0.13\rlap{$^{***}$} & 270 / 4,064 \\
 \hspace{0.8em}Family-life satisfaction (1--4) & 3.26 & 3.16 & 0.10\rlap{$^{***}$} & 270 / 4,056 \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.4em}
 \raggedright\tiny
 Means (\% for binary variables). Diff.\ = WFH $-$ non-WFH; \\
 Welch t-test (continuous) or $\chi^2$ test (binary). $^{**}$ p$<$.05, $^{***}$ p$<$.01.
+}
 \end{frame}
 
-
 \begin{frame}{Appendix - Descriptive Statistics by WFH: Controls}
+\fitpapertable[\linewidth]{%
 \scriptsize
 \centering
 \setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{0.92}
 \begin{tabular}{lrrr@{\hspace{16pt}}r}
 \hline
  & \textbf{WFH} & \textbf{Non-WFH} & \textbf{Diff.} & \textbf{N (WFH / non)} \\
@@ -505,10 +933,11 @@ Ind: other services & 15.8\% & 8.0\% & 7.8 pp\rlap{$^{***}$} & 259 / 3,757 \\
 Region: North & 40.7\% & 51.3\% & -10.6 pp\rlap{$^{***}$} & 258 / 4,005 \\
 Region: South & 29.8\% & 24.7\% & 5.2 pp\rlap{$^{*}$} & 258 / 4,005 \\
 \hline
-\end{tabular}
+\end{tabular}\par
 
 \vspace{0.4em}
 \raggedright\tiny Means (\% for binary variables). Diff.\ = WFH $-$ non-WFH; \\ Welch t-test (continuous) or $\chi^2$ test (binary). $^{*}$ p$<$.1, $^{**}$ p$<$.05, $^{***}$ p$<$.01. \\ Not significant: Child under 6, senior high / vocational, college / university, agriculture, Central, East, Islands.
+}
 \end{frame}
 
 \end{document}

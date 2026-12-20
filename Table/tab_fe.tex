@@ -5,37 +5,39 @@
 \label{tab:fe}
 \small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{lccc}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccc}
 \toprule
- & (1) & (2) & (3) \\
- & Pooled OLS & Individual FE & + Region FE \\
+ & Mean, & (1) & (2) & (3) \\
+ & commuters & Pooled OLS & Individual FE & + Region FE \\
 \midrule
-\multicolumn{4}{l}{\textit{Panel A. Subjective well-being, 2016--2024}} \\
-Happiness (1--7) & $0.116^{**}$ & $-0.001$ & $-0.001$ \\
- & (0.046) & (0.045) & (0.045) \\
-Quality of life (1--7) & $0.057$ & $-0.022$ & $-0.022$ \\
- & (0.045) & (0.046) & (0.046) \\
-Job satisfaction (1--4) & $0.093^{***}$ & $0.021$ & $0.018$ \\
- & (0.020) & (0.023) & (0.023) \\
-Family-life satisfaction (1--4) & $0.041^{**}$ & $-0.009$ & $-0.010$ \\
- & (0.020) & (0.023) & (0.023) \\
+\multicolumn{5}{l}{\textit{Panel A. Subjective well-being, 2016--2024}} \\
+Happiness (1--7) & $4.98$ & $0.116^{**}$ & $-0.001$ & $-0.001$ \\
+ &  & (0.046) & (0.045) & (0.045) \\
+Quality of life (1--7) & $5.00$ & $0.057$ & $-0.022$ & $-0.022$ \\
+ &  & (0.045) & (0.046) & (0.046) \\
+Job satisfaction (1--4) & $3.00$ & $0.093^{***}$ & $0.021$ & $0.018$ \\
+ &  & (0.020) & (0.023) & (0.023) \\
+Family-life satisfaction (1--4) & $3.17$ & $0.041^{**}$ & $-0.009$ & $-0.010$ \\
+ &  & (0.020) & (0.023) & (0.023) \\
 \addlinespace
-\multicolumn{4}{l}{\textit{Panel B. Work--family conflict, 2020 and 2024}} \\
-Work-to-family conflict (1--5) & $-0.211^{***}$ & $-0.079$ & $-0.089$ \\
- & (0.073) & (0.114) & (0.113) \\
-Family-to-work conflict (1--5) & $-0.119^{**}$ & $-0.021$ & $-0.021$ \\
- & (0.056) & (0.089) & (0.090) \\
-Too tired after work to do family duties & $-0.294^{***}$ & $-0.212^{*}$ & $-0.222^{*}$ \\
- & (0.073) & (0.128) & (0.128) \\
+\multicolumn{5}{l}{\textit{Panel B. Work--family conflict, 2020 and 2024}} \\
+Work-to-family conflict (1--5) & $2.49$ & $-0.211^{***}$ & $-0.079$ & $-0.089$ \\
+ &  & (0.073) & (0.114) & (0.113) \\
+Too tired after work to do family duties & $2.57$ & $-0.294^{***}$ & $-0.212^{*}$ & $-0.222^{*}$ \\
+ &  & (0.073) & (0.128) & (0.128) \\
+Family-to-work conflict (1--5) & $1.94$ & $-0.119^{**}$ & $-0.021$ & $-0.021$ \\
+ &  & (0.056) & (0.089) & (0.090) \\
 \midrule
-Individual FE & No & Yes & Yes \\
-Year FE & Yes & Yes & Yes \\
-Region FE & Yes & No & Yes \\
-Female, age, education & Yes & Absorbed & Absorbed \\
+Individual FE &  & No & Yes & Yes \\
+Year FE &  & Yes & Yes & Yes \\
+Region FE &  & Yes & No & Yes \\
+Female, age, education &  & Yes & Absorbed & Absorbed \\
 \bottomrule
 \end{tabular}
+}
 \par\vspace{4pt}
 \begin{minipage}{\linewidth}\footnotesize
-\textit{Notes:} PSFD RR2016--RR2024 (Panel B: 2020 and 2024). All columns use the same observations. Column 1 controls for female, age, education, region, and year; column 3 is the main specification. Columns 2--3 are identified by 600--602 switchers in Panel A and 115 in Panel B. Standard errors clustered by individual. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\textit{Notes:} PSFD RR2016--RR2024 (Panel B: 2020 and 2024). All columns use the same observations. Mean, commuters is the mean outcome over commuter observations (WFH = 0) in the estimation sample. Column 1 controls for female, age, education, region, and year; column 3 is the main specification. Columns 2--3 are identified by 600--602 switchers in Panel A and 115 in Panel B. Standard errors clustered by individual. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
 \end{minipage}
 \end{table}

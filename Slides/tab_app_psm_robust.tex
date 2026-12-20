@@ -1,0 +1,42 @@
+% Slide version of Table/tab_app_psm_robust.tex, with the conflict panel first.
+\begin{table}[!htb]
+\centering
+\caption{Robustness of the 2024 cross-sectional estimates}
+\label{tab:app_psmrobust}
+\small
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+ & (1) & (2) & (3) \\
+ & PSM & PSM + family & OLS + job \\
+ & baseline & covariates & characteristics \\
+\midrule
+\multicolumn{4}{l}{\textit{Panel A. Work--family conflict (conflict module)}} \\
+Work-to-family conflict (1--5) & $-0.298^{**}$ & $-0.346^{**}$ & $-0.155^{*}$ \\
+ & (0.115) & (0.136) & (0.094) \\
+\quad (1) Too tired after work to do family duties & $-0.443^{***}$ & $-0.530^{***}$ & $-0.261^{**}$ \\
+ & (0.124) & (0.144) & (0.106) \\
+Family-to-work conflict (1--5) & $-0.115$ & $-0.162$ & $-0.078$ \\
+ & (0.102) & (0.112) & (0.087) \\
+\addlinespace
+\multicolumn{4}{l}{\textit{Panel B. Subjective well-being (all workers)}} \\
+Happiness (1--7) & $0.352^{***}$ & $0.277^{**}$ & $0.256^{***}$ \\
+ & (0.106) & (0.110) & (0.090) \\
+Quality of life (1--7) & $0.117$ & $0.091$ & $0.184^{**}$ \\
+ & (0.103) & (0.116) & (0.093) \\
+Job satisfaction (1--4) & $0.164^{***}$ & $0.120^{**}$ & $0.043$ \\
+ & (0.051) & (0.053) & (0.042) \\
+Family-life satisfaction (1--4) & $0.039$ & $0.095^{**}$ & $0.036$ \\
+ & (0.048) & (0.048) & (0.041) \\
+\midrule
+Matched pairs (Panel A) & 122 & 117 &  \\
+Matched pairs (Panel B) & 258 & 253 &  \\
+\bottomrule
+\end{tabular}
+}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} Column 1 is column 3 of Table~\ref{tab:olspsm}. Column 2 adds family characteristics to the propensity score, and column 3 adds job characteristics to column 2 of Table~\ref{tab:olspsm}. Matching within employment type is reported in Table~\ref{tab:psmexact}. * $p<0.1$, ** $p<0.05$, *** $p<0.01$.
+\end{minipage}
+\end{table}
