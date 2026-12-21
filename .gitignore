@@ -360,3 +360,12 @@ First_round/output/*.pdf
 *_cache/
 *_files/
 *.key
+
+# Internal discussion drafts and local research files
+second_round_guide.pdf
+*.rds
+*.RDS
+*.zsav
+*.por
+.Renviron
+.env
