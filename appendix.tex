@@ -1,0 +1,139 @@
+\section{Appendix}\label{app}% 光霖
+This appendix collects the supplementary tables and figures. Section~\ref{app:desc} supports the descriptive analysis in Section~\ref{sec:determinants} with a multivariate model of who works from home, and Section~\ref{app:psm} supports the matching analysis in Section~\ref{sec:psm}. Section~\ref{app:ferobust} checks the fixed-effects estimates in Section~\ref{subsec:feresults}, and Section~\ref{app:did} checks the entry and exit comparisons in Section~\ref{subsec:entrants}. 
+Section~\ref{app:labor} adds complementary evidence from a separate 2024 labor survey.
+%======================================================================
+\subsection{Which characteristics predict working from home?}\label{app:desc}
+
+The comparisons in Table~\ref{tab:summary} look at one characteristic at a time. To see which characteristics are related to working from home when the others are held fixed, we estimate the linear probability model
+\begin{equation}\label{eq:lpm}
+WFH_i = \alpha + X_i'\beta + \varepsilon_i ,
+\end{equation}
+where $X_i$ contains the characteristics of worker $i$. Table~\ref{tab:determinants} adds demographic, family, and job characteristics one group at a time. The table reports the coefficients on every covariate, and the bottom rows test whether each group of covariates matters jointly.
+
+Column 1 shows that each demographic characteristic is related to working from home. Women are 1.4 percentage points more likely than men to work from home, and a worker who is ten years older is 3 percentage points more likely, compared with a mean of 5.7 percent. Workers in central and southern Taiwan are 2.4 and 3.2 percentage points more likely than workers in the north, and the region indicators are jointly significant. Education is not jointly significant in column 1, because older workers are less educated and the age term already captures much of the raw education gap. It becomes significant once job characteristics are held fixed in column 3. These coefficients barely change when the family characteristics are added in column 2.
+
+Table~\ref{tab:app_entry} turns to the panel and asks which changes accompany a move from commuting into WFH between two consecutive waves. Leaving paid employment raises the probability of entry by 22.2 percentage points. Changes in marital status, children, or living arrangements and a change of employer are unrelated to entry.
+\input{Table/tab_app_entry}
+
+\input{Table/tab_determinants}
+
+\clearpage
+%======================================================================
+\subsection{Propensity score matching}\label{app:psm}
+
+Table~\ref{tab:app_pscore} reports the logit model behind the propensity score in Section~\ref{sec:psm}, estimated separately for all workers and for the conflict module. Age and region predict working from home, while gender and education add little once age is held fixed. The bottom rows give the caliper and the number of matched pairs.
+
+\input{Table/tab_app_pscore}
+
+Table~\ref{tab:app_psmrobust} reports two further checks on the matching estimates. Table~\ref{tab:psmexact} matches exactly on employment type, marital status, and the number of children, but it does not hold fixed the income, hours, and industry that come with each type of job, or other family characteristics such as having a child under six and living with a parent. Column 2 adds marital status, the number of children, a child under six, and living with a parent to the propensity score. The happiness estimate falls to 0.277 but remains significant, and the family-life satisfaction estimate rises to 0.095, so the small family-life satisfaction estimate in Table~\ref{tab:olspsm} partly reflects family differences. Column 3 adds employment type, income, hours, and industry to the OLS baseline. The happiness gap stays at 0.256, while the job satisfaction gap falls to 0.043 and the work-to-family conflict gap to $-0.155$, consistent with Table~\ref{tab:psmexact}. Since income falls after the switch to WFH (Section~\ref{subsec:channels}), this column may also remove part of the effect of working from home itself.
+
+\input{Table/tab_app_psm_robust}
+
+Table~\ref{tab:app_items} breaks the two conflict indices into their four items. The gaps between WFH workers and commuters come mostly from the first item, being too tired after work to do family duties. It is also the only item whose fixed-effects estimate stays clearly negative.
+
+\input{Table/tab_app_items}
+%======================================================================
+%======================================================================
+\subsection{Robustness of the fixed-effects estimates}\label{app:ferobust}
+
+This subsection supports the fixed-effects estimates in Table~\ref{tab:fe}. It asks which switches identify the estimates, whether the estimates survive changes to the specification, and whether outcomes change before workers start to work from home.
+
+Many switches into or out of WFH coincide with a change of job. Table~\ref{tab:transitions} shows that 33.0 percent of entries into WFH involve a change in employment type, compared with 4.9 percent among workers who keep commuting, and that the share of employees falls from 61.4 to 35.2 percent at entry. The FE estimate therefore mixes employees whose work moves home within the same job with workers who leave a job to work for themselves at home.
+
+\input{Table/tab_transitions}
+
+Table~\ref{tab:ferobust} changes one feature of the main specification at a time, and the first row repeats column 3 of Table~\ref{tab:fe}. Controlling for job characteristics, using only changes within the same job spell, and restricting the sample to workers who are always employees or always self-employed leave the well-being estimates close to zero. The one exception is a small negative family-life satisfaction estimate ($-0.080$) among workers who are always employees. Using only entries into WFH, which drops workers' observations after they stop working from home, gives a family-life satisfaction coefficient of 0.057 and leaves the other three estimates insignificant. Using only exits from WFH, which keeps workers first observed at home and drops their observations after any return, gives estimates between $-0.071$ and 0.017, none of them significant. Section~\ref{app:did} compares entrants and exiters with workers who never switch. Excluding the pandemic year 2020 changes nothing. In the last row, next-wave WFH status does not predict current well-being, so outcomes do not change in advance of a switch.
+
+\input{Table/tab_fe_robust}
+
+\subsection{Entry and exit comparisons}\label{app:did}
+
+This subsection supports the difference-in-differences comparison in Table~\ref{tab:entrants}. Unlike the event study in Section~\ref{subsec:entrants}, it contains no individual fixed effects. It compares the level of each outcome between workers who switch and workers who never do, which shows whether switchers already differ before the switch.
+
+The comparison in Table~\ref{tab:entrants} assumes that entrants and always-commuters would have followed parallel trends without the switch. Figure~\ref{fig:did} checks this for the four well-being measures. It plots the gap between entrants and always-commuters surveyed in the same year at each wave before and after first entry, using entrants first observed commuting and dropping their observations after any exit. Before entry, none of the gaps differs significantly from zero, and the gaps in happiness, quality of life, and family-life satisfaction show no trend. Job satisfaction is the exception. Its gap rises from $-0.030$ four years before entry to 0.049 in the last wave before entry, then to 0.082 at entry and 0.215 two years later. Because the rise begins before workers switch, it fits selection better than an effect of working from home. The family-life satisfaction gap moves from $-0.055$ before entry to 0.028 at entry, in line with Table~\ref{tab:entrants}, but returns to $-0.048$ two years later. The conflict questions were asked only in 2020 and 2024, so parallel trends cannot be checked for work--family conflict.
+
+\begin{figure}[!htb]
+\centering
+\caption{Entrants versus always-commuters around first entry into WFH}
+\label{fig:did}
+\includegraphics[width=\linewidth]{Figure/fig_did_entry.pdf}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} Each point is the difference in the outcome between entrants and always-commuters surveyed in the same year, by years relative to first entry into WFH, from a regression with survey-year fixed effects. Entrants are workers in the sample of Table~\ref{tab:fe} who commute at their first observation; observations after a later exit are dropped. The estimate two years after entry rests on the 77 entrants still working from home. Vertical lines are 95\% confidence intervals with standard errors clustered by individual.
+\end{minipage}
+\end{figure}
+
+Table~\ref{tab:app_exit} repeats the comparison of Table~\ref{tab:entrants} for exits. Exiters move from working from home to commuting, using each worker's first exit, and the comparison group consists of workers who work from home at every observation. None of the seven difference-in-differences estimates is significant. For well-being they range from $-0.039$ to 0.042. For conflict they are $-0.151$, 0.138, and $-0.234$, and they are imprecise because few workers exit between 2020 and 2024.
+
+\input{Table/tab_app_exit}
+
+\subsection{Complementary evidence from the 2024 labor survey}\label{app:labor}
+
+\subsubsection{Purpose, sample, and measurement}
+The 2024 Survey on the Living and Employment Situation of Labor provides complementary evidence on employees' work arrangements and preferences. We use the released individual data supplied for this project, comprising 4,085 respondents. This cross-sectional survey is analyzed separately from the PSFD: respondents cannot be linked across the two sources, and observations are not pooled. The PSFD results in the main text concern working at home among a broader population of workers over 2016--2024, whereas the supplementary survey distinguishes actual remote arrangements from preferred work modes in 2024. Agreement across sources would therefore be suggestive rather than a replication of an identical estimand.
+
+Question B15 distinguishes a preference for remote work, work at the employer's premises, hybrid work, and indifference. For the preference analysis, the dependent variable equals one for remote or hybrid preference and zero for the other two responses. Indifferent respondents remain in the denominator. Remote work can take place at home or another chosen location; it is not synonymous with working exclusively at home. Descriptive shares use the supplied population weight, while reported sample sizes are unweighted counts.
+
+Occupational group D9 and industry code \texttt{ind} describe different characteristics. D9 identifies what kind of work a respondent performs; industry identifies the activity of the employing establishment. The released data do not identify detailed professional job titles. In particular, professional, scientific and technical activities is an industry, not the umbrella category for all professionals. Human health and social work is a separate industry, with 268 respondents, of whom 103 are classified as professionals. These 103 are included in all full-sample results below; they should not be interpreted as an exact count of clinical personnel.
+
+\subsubsection{Who prefers remote or hybrid work?}
+Figure~\ref{fig:app_labor_preferences} reports preferences by occupation, the leading industries within professional occupations, and gender. Professionals have the highest combined remote/hybrid preference share (31.2\%), followed by managers and legislators (26.9\%), clerical support workers (24.8\%), technicians and associate professionals (19.9\%), and craft and related trades workers (10.3\%). Across these groups, hybrid preference accounts for most of the combined share. These comparisons describe stated preferences, not actual take-up or the effect of remote work on satisfaction.
+
+Among professionals, we display the five highest-ranking industries with at least 30 sampled professionals. Wholesale and retail trade ranks first (59.6\%; $n=43$), followed by financial and insurance activities (47.9\%; $n=39$), information and communication (46.8\%; $n=68$), professional, scientific and technical activities (29.7\%; $n=81$), and manufacturing (24.5\%; $n=75$). Health/social-work professionals remain eligible but do not enter the top five (20.6\%; $n=103$). The 30-observation threshold is a presentation rule, not a guarantee of precision. Rankings are descriptive and do not establish significant pairwise differences.
+
+\subsubsection{Gender differences in preferences}
+Women report a higher combined preference share than men (21.6\% versus 15.9\%). A weighted linear probability model uses the remote/hybrid preference indicator as the outcome, a female indicator as the regressor of interest, and categorical controls for occupation, age group, education, and work county/city. The estimated female-minus-male difference is 5.01 percentage points (95\% confidence interval: 1.30--8.73; $p=0.008$). Adding industry yields a difference of 6.03 percentage points (95\% confidence interval: 2.27--9.80; $p=0.002$). These models use 4,083 male or female respondents; two respondents reporting another gender remain in the overall descriptive sample but are excluded from the binary gender comparison.
+
+These estimates use HC1 heteroskedasticity-robust standard errors and do not fully incorporate the complex survey design. None of the nine within-occupation gender comparisons remains significant at the 5\% level after Holm adjustment. The evidence supports an overall conditional association between gender and stated preference, rather than a separate gender difference in every occupation. Nor does a stronger preference imply that women obtain a larger well-being benefit from remote work: preference heterogeneity and treatment-effect heterogeneity are different questions. The result therefore need not conflict with the insignificant gender interactions in the main PSFD analysis.
+\begin{figure}[h]
+\centering
+\caption{Remote and hybrid work preferences: occupations, industries, and gender}
+\label{fig:app_labor_preferences}
+\includegraphics[
+  width=\linewidth,
+  height=0.65\textheight,
+  keepaspectratio
+]{Figure/fig_labor_preferences.pdf}
+\par\vspace{4pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} Survey-weighted B15 shares; $n$ denotes unweighted counts. Panel A uses all 4,085 respondents. Panel B ranks industries with at least 30 professionals, including health/social-work professionals in the eligible pool. Industry categories are not detailed job titles. Panel C reports weighted gender shares and the female coefficient from a linear probability model controlling for occupation, age group, education, and work county/city ($N=4,083$); the interval uses HC1 standard errors without full survey-design adjustment. Rankings are descriptive, not causal. Source: 2024 labor survey; authors' calculations.
+\end{minipage}
+\end{figure}
+\subsubsection{Actual remote work and job satisfaction}
+To distinguish preferences from outcomes, we separately estimate the association between actual remote arrangements and overall job satisfaction. Satisfaction is coded as $6-\mathrm{A1l}_i$, on a scale from 1 to 5 with higher values indicating greater satisfaction. B14A identifies fully remote execution of remote-capable tasks and three partial-remote modes. Respondents reporting no recent remote work, including the B12 structural skip for jobs that cannot be performed remotely, form the reference group. ``Full'' refers to remote-capable tasks and need not mean that every task in the respondent's job is remote. The full sample contains 21 full-remote, 159 partial-remote, and 3,905 non-remote respondents.
+
+The model is
+\begin{equation}
+ S_i=\alpha+\beta_F\mathrm{Full}_i+\beta_P\mathrm{Partial}_i
+       +\boldsymbol{\gamma}'\mathbf{Z}_i+\varepsilon_i,
+\end{equation}
+where $\mathbf{Z}_i$ contains categorical indicators for gender, age group, education, and work county/city. Work location is not residential location. Table~\ref{tab:app_labor_satisfaction} compares unweighted OLS with weighted least squares using the supplied survey weight.
+
+\begin{table}[h]
+\centering
+\caption{Actual remote arrangements and overall job satisfaction}
+\label{tab:app_labor_satisfaction}
+\small
+\begin{tabular}{llrrr}
+\toprule
+Specification & Arrangement & Coefficient & 95\% CI & $p$-value\\
+\midrule
+Unweighted & Full & 0.357 & [0.092, 0.623] & 0.008\\
+ & Partial & 0.117 & [$-0.009$, 0.244] & 0.068\\
+Weighted & Full & 0.172 & [$-0.160$, 0.503] & 0.310\\
+ & Partial & 0.228 & [0.071, 0.385] & 0.005\\
+\midrule
+Weighted, excluding & Full & 0.181 & [$-0.150$, 0.513] & 0.284\\
+health/social-work professionals & Partial & 0.224 & [0.066, 0.382] & 0.005\\
+\bottomrule
+\end{tabular}
+\par\vspace{5pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} The reference group is non-remote work. Controls are gender, age group, education, and work county/city. Full-sample $N=4,085$; the exclusion check removes 103 professionals in human health and social work ($N=3,982$). All intervals and $p$-values use HC1 robust standard errors and normal approximations, without full survey-design adjustment. The full-remote group has only 21 observations. No multiple-testing adjustment is applied to these regression coefficients.
+\end{minipage}
+\end{table}
+
+In the weighted full-sample model, partial remote work is associated with a 0.228-point higher satisfaction score than non-remote work. The estimate changes little after excluding health/social-work professionals (0.224). The full-remote estimate is positive but imprecise and is sensitive to weighting; its lack of significance does not establish a zero association. Moreover, significance for one mode and not another does not demonstrate a significant difference between modes. The exclusion is a sensitivity check, not the main sample definition.
+
+\subsubsection{Interpretation and limits}
+This supplementary analysis documents who prefers remote arrangements and whether actual arrangements correlate with satisfaction. It does not identify a causal effect of remote work. Worker selection, job tasks, employer policies, and unobserved preferences may jointly affect both arrangements and outcomes. Survey weighting changes population representation but does not resolve endogeneity. Similarly, propensity-score matching controls only observed covariates, and individual fixed effects remove time-invariant heterogeneity under additional assumptions; neither automatically creates a quasi-experiment. The labor-survey findings should therefore be presented as complementary descriptive and conditional associations alongside the PSFD evidence.
